@@ -140,6 +140,7 @@
             <span>已减 <strong id="lostWeight">--</strong> kg</span>
             <span>还需 <strong id="needLost">--</strong> kg</span>
         </div>
+        <div class="text-sm mt-8" id="weeklyTrend"></div>
     </div>
 
     <div class="card">
@@ -572,6 +573,33 @@
         return appData.history.slice().sort(cmpHistory)[0];
     }
 
+    function weeklyTrendText() {
+        var today = startOfToday();
+        var curStart = new Date(today.getTime() - 6 * 86400000);
+        var prevStart = new Date(today.getTime() - 13 * 86400000);
+        var cur = [], prev = [];
+        appData.history.forEach(function (h) {
+            var d = new Date(h.date + 'T00:00:00');
+            if (isNaN(d.getTime())) return;
+            if (d >= curStart && d <= today) cur.push(h.weight);
+            else if (d >= prevStart && d < curStart) prev.push(h.weight);
+        });
+        function avg(arr) {
+            if (!arr.length) return null;
+            var sum = 0;
+            arr.forEach(function (x) { sum += x; });
+            return sum / arr.length;
+        }
+        var ca = avg(cur), pa = avg(prev);
+        if (ca == null) return '近7天平均：记录不足';
+        var txt = '近7天平均 ' + ca.toFixed(2) + ' kg';
+        if (pa != null) {
+            var diff = ca - pa;
+            txt += ' · 较上周 ' + (diff >= 0 ? '+' : '') + diff.toFixed(2) + ' kg';
+        }
+        return txt;
+    }
+
     // ===== 配置 =====
     function isConfigured() {
         return !!(cfg.token && cfg.owner && cfg.repo);
@@ -935,6 +963,8 @@
         var need = (w != null) ? Math.max(0, w - goal) : 0;
         document.getElementById('lostWeight').textContent = w != null ? lost.toFixed(2) : '--';
         document.getElementById('needLost').textContent = w != null ? need.toFixed(2) : '--';
+        var wt = document.getElementById('weeklyTrend');
+        if (wt) wt.textContent = weeklyTrendText();
 
         var total = startW != null ? startW - goal : 0;
         var done = (startW != null && w != null) ? startW - w : 0;
