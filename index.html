@@ -167,10 +167,12 @@
             <div class="card-title">🍽️ 今日配餐</div>
             <span class="text-sm" id="mealsDate"></span>
         </div>
+        <div class="text-sm" style="margin:-6px 0 8px;">勾选餐次 = 已吃 · 改克数自动重算</div>
         <div id="mealsBody"></div>
         <div class="meal-total"><span>已吃 / 计划</span><span id="mealsTotal">0 / 0 kcal · 0 / 0g</span></div>
         <div class="meal-tools">
             <button id="genPlanBtn" class="primary">✨ 一键生成</button>
+            <button id="presetLunchBtn">🍱 常用午餐</button>
             <button id="copyYesterdayBtn">📋 复制昨天</button>
             <button id="clearMealsBtn">🗑️ 清空今天</button>
         </div>
@@ -186,14 +188,6 @@
             <span class="text-sm" id="scoreDisplay">今日得分：0 / 0</span>
             <button class="btn btn-outline" id="resetBtn">重置今日</button>
         </div>
-    </div>
-
-    <div class="card">
-        <div class="flex-between">
-            <div class="card-title" id="shoppingTitle">🛒 本周采购</div>
-            <button class="btn-icon" data-edit="shopping" title="编辑采购">✏️</button>
-        </div>
-        <div id="shoppingBody"></div>
     </div>
 
     <div class="card">
@@ -224,6 +218,14 @@
         <div class="card-title">📅 减脂日历 · 两个月冲刺</div>
         <div id="calendarContainer"></div>
         <p class="text-sm mt-8">🟢 当日全部完成 &nbsp; 🔴 未完成 &nbsp; ⚪ 未到 &nbsp; 📍 今天</p>
+    </div>
+
+    <div class="card">
+        <div class="flex-between">
+            <div class="card-title" id="shoppingTitle">🛒 本周采购</div>
+            <button class="btn-icon" data-edit="shopping" title="编辑采购">✏️</button>
+        </div>
+        <div id="shoppingBody"></div>
     </div>
 </div>
 
@@ -300,6 +302,7 @@
     var DEFAULT_GOAL = 60;
     var DEFAULT_KCAL = 1400;
     var DEFAULT_PROTEIN = 100;
+    var DATA_VERSION = 4;
     var API = 'https://api.github.com';
     var MEAL_SLOTS = [
         { key: 'breakfast', label: '早餐' },
@@ -384,21 +387,21 @@
         ];
     }
 
+    function slimChecklist() {
+        return [
+            { icon: '🌅', text: '空腹称重', hint: '称重后自动打勾', locked: true },
+            { icon: '💊', text: '服药（遵医嘱）', hint: '' },
+            { icon: '🚫', text: '没喝含糖饮料 / 没吃水果零食当晚饭', hint: '' },
+            { icon: '💊', text: '复合维生素1片（午饭后）', hint: '' },
+            { icon: '🚶', text: '步行1万步', hint: '' },
+            { icon: '💤', text: '23:30前睡觉', hint: '' }
+        ];
+    }
+
     function defaultContent() {
         return {
             ts: 0,
-            checklist: [
-                { icon: '🌅', text: '空腹称重', hint: '称重后自动打勾', locked: true },
-                { icon: '🥣', text: '早餐', hint: '' },
-                { icon: '💊', text: '服药（遵医嘱）', hint: '' },
-                { icon: '🍱', text: '午餐', hint: '' },
-                { icon: '🥜', text: '下午加餐', hint: '' },
-                { icon: '🥬', text: '晚餐', hint: '' },
-                { icon: '🚫', text: '没喝含糖饮料 / 没吃零食当晚饭', hint: '' },
-                { icon: '💊', text: '复合维生素1片（午饭后）', hint: '' },
-                { icon: '🚶', text: '步行1万步', hint: '' },
-                { icon: '💤', text: '23:30前睡觉', hint: '' }
-            ],
+            checklist: slimChecklist(),
             diet: {
                 note: '',
                 rows: [
@@ -416,7 +419,7 @@
 
     function defaultData() {
         return {
-            version: 3,
+            version: DATA_VERSION,
             settings: { goal: DEFAULT_GOAL, kcalTarget: DEFAULT_KCAL, proteinTarget: DEFAULT_PROTEIN, ts: 0 },
             history: [],
             checkins: {},
@@ -428,6 +431,7 @@
 
     function normalizeData(d) {
         var out = (d && typeof d === 'object') ? d : {};
+        var oldVersion = typeof out.version === 'number' ? out.version : 2;
         var base = defaultContent();
 
         if (!out.settings || typeof out.settings !== 'object') out.settings = { goal: DEFAULT_GOAL, ts: 0 };
@@ -509,8 +513,24 @@
 
         normalizeMeals(out);
 
+        // v3 -> v4：清单从 10 项瘦身为 6 项（称重 + 5 个习惯），历史打卡同步重映射
+        if (oldVersion < DATA_VERSION && Array.isArray(c.checklist) && c.checklist.length === 10) {
+            var idxMap = [0, 2, 6, 7, 8, 9];
+            Object.keys(out.checkins).forEach(function (day) {
+                var rec = out.checkins[day];
+                if (rec && Array.isArray(rec.v) && rec.v.length === 10) {
+                    out.checkins[day] = {
+                        v: idxMap.map(function (i) { return !!rec.v[i]; }),
+                        ts: rec.ts || 0
+                    };
+                }
+            });
+            c.checklist = slimChecklist();
+            c.ts = Math.max(c.ts || 0, Date.now());
+        }
+
         if (typeof c.ts !== 'number') c.ts = 0;
-        out.version = 3;
+        out.version = DATA_VERSION;
         return out;
     }
 
@@ -534,10 +554,15 @@
             });
         }
         if (old.checkins && typeof old.checkins === 'object') {
+            var legacyMap = [0, 2, 6, 7, 8, 9];
             Object.keys(old.checkins).forEach(function (day) {
                 var v = old.checkins[day];
                 if (Array.isArray(v)) {
-                    data.checkins[day] = { v: v.map(Boolean), ts: parseTs(day, '23:59') };
+                    var vals = v.map(Boolean);
+                    if (vals.length === 10) {
+                        vals = legacyMap.map(function (i) { return vals[i]; });
+                    }
+                    data.checkins[day] = { v: vals, ts: parseTs(day, '23:59') };
                 }
             });
         }
@@ -2016,6 +2041,23 @@
         renderBudget();
     }
 
+    function presetLunch() {
+        var chicken = findFood('protein', 'chicken');
+        var potato = findFood('carb', 'potato');
+        var veg = findFood('veg', 'mixedveg') || findFood('veg');
+        if (!chicken) { alert('食物库里没有鸡胸肉'); return; }
+        if (!confirm('把午餐设为：鸡胸150g + 土豆80g + 蔬菜200g？')) return;
+        var items = [makeFoodItem(chicken, 150)];
+        if (potato) items.push(makeFoodItem(potato, 80));
+        if (veg) items.push(makeFoodItem(veg, 200));
+        var m = todayMeals();
+        m.slots.lunch = { done: false, items: items };
+        m.ts = Date.now();
+        markDirty();
+        renderMeals();
+        renderBudget();
+    }
+
     // ===== 总渲染 =====
     function renderAll() {
         renderDashboard();
@@ -2044,6 +2086,7 @@
         document.getElementById('exportBtn2').addEventListener('click', exportData);
         document.getElementById('resetBtn').addEventListener('click', resetToday);
         document.getElementById('genPlanBtn').addEventListener('click', generatePlan);
+        document.getElementById('presetLunchBtn').addEventListener('click', presetLunch);
         document.getElementById('copyYesterdayBtn').addEventListener('click', copyYesterday);
         document.getElementById('clearMealsBtn').addEventListener('click', clearMeals);
         document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
