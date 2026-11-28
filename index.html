@@ -910,13 +910,18 @@
             if (!b) return;
             if (!a) { out.meals[d] = b; return; }
             // 按餐次合并：某台设备改了早餐，不会覆盖另一台设备的午餐
+            var aTs = a.ts || 0;
+            var bTs = b.ts || 0;
             var slots = {};
             MEAL_SLOTS.forEach(function (s) {
                 var sa = a.slots && a.slots[s.key];
                 var sb = b.slots && b.slots[s.key];
                 if (!sa) { if (sb) slots[s.key] = sb; return; }
                 if (!sb) { slots[s.key] = sa; return; }
-                slots[s.key] = ((sb.ts || 0) > (sa.ts || 0)) ? sb : sa;
+                // 老数据没有餐次时间戳：回退用当天时间戳比较
+                var saTs = (sa.ts || 0) || aTs;
+                var sbTs = (sb.ts || 0) || bTs;
+                slots[s.key] = (sbTs > saTs) ? sb : sa;
             });
             out.meals[d] = { ts: Math.max(a.ts || 0, b.ts || 0), slots: slots };
         });
