@@ -78,6 +78,39 @@
         .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
         .hint-warn { font-size:12px; color:#b45309; line-height:1.6; margin-top:10px; }
         @media (max-width:380px) { .form-grid { grid-template-columns:1fr; } .in-hint { width:100%; } }
+        /* 今日预算 */
+        .budget-row { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; margin-top:12px; }
+        .budget-row b { font-size:19px; }
+        .budget-bar { height:8px; background:#e2e8f0; border-radius:99px; overflow:hidden; margin-top:6px; }
+        .budget-fill { height:100%; background:linear-gradient(90deg,#ef4444,#f97316); width:0%; transition:width .3s; border-radius:99px; }
+        .budget-fill.good { background:linear-gradient(90deg,#22c55e,#16a34a); }
+        .budget-hint { font-size:12px; color:#64748b; margin-top:10px; line-height:1.7; }
+        .budget-hint.warn { color:#b45309; }
+        /* 今日配餐 */
+        .meal-slot { border-top:1px solid #f1f5f9; padding:12px 0; }
+        .meal-slot:first-child { border-top:none; padding-top:0; }
+        .meal-head { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:15px; font-weight:600; }
+        .meal-head .meal-sub { font-size:12px; color:#94a3b8; font-weight:400; white-space:nowrap; }
+        .meal-head label { display:flex; align-items:center; gap:8px; cursor:pointer; }
+        .meal-head input[type="checkbox"] { width:20px; height:20px; accent-color:#16a34a; }
+        .meal-items { margin:8px 0 0 28px; }
+        .meal-item { display:flex; align-items:center; gap:6px; font-size:14px; padding:4px 0; }
+        .meal-item .mi-name { flex:1; min-width:80px; }
+        .meal-item .mi-grams { width:66px; padding:5px 6px; border:1px solid #e2e8f0; border-radius:8px; font-size:14px; text-align:right; background:#fff; }
+        .meal-item .mi-kcal { width:76px; text-align:right; color:#64748b; font-size:12px; }
+        .meal-item .mi-del { background:none; border:none; color:#dc2626; font-size:16px; cursor:pointer; padding:0 4px; }
+        .meal-add { display:flex; gap:6px; margin:8px 0 0 28px; flex-wrap:wrap; }
+        .meal-add select, .meal-add input { padding:7px 8px; border:1px solid #e2e8f0; border-radius:8px; font-size:14px; background:#fff; }
+        .meal-add select { flex:1; min-width:110px; }
+        .meal-add input { width:72px; text-align:right; }
+        .meal-add button { border:none; background:#f1f5f9; border-radius:8px; padding:7px 12px; font-size:14px; cursor:pointer; }
+        .meal-total { display:flex; justify-content:space-between; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid #f1f5f9; font-size:14px; font-weight:600; }
+        .meal-total span:first-child { font-weight:400; font-size:12px; color:#94a3b8; }
+        .meal-tools { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+        .meal-tools button { background:#f1f5f9; border:none; padding:8px 14px; border-radius:999px; font-size:13px; cursor:pointer; }
+        .meal-tools button.primary { background:#dc2626; color:#fff; }
+        .slot-done .meal-items { opacity:.55; }
+        @media (max-width:380px) { .meal-item .mi-name { min-width:66px; } .meal-head .meal-sub { font-size:11px; } }
     </style>
 </head>
 <body>
@@ -111,6 +144,39 @@
 
     <div class="card">
         <div class="flex-between">
+            <div class="card-title">🎯 今日预算</div>
+            <span class="text-sm" id="budgetDate"></span>
+        </div>
+        <div class="budget-row">
+            <span>热量 <b id="kcalEaten">0</b> / <span id="kcalTargetText">1400</span> kcal</span>
+            <span>剩 <strong id="kcalLeft">1400</strong></span>
+        </div>
+        <div class="budget-bar"><div class="budget-fill" id="kcalBar"></div></div>
+        <div class="budget-row">
+            <span>蛋白 <b id="proteinEaten">0</b> / <span id="proteinTargetText">100</span> g</span>
+            <span>剩 <strong id="proteinLeft">100</strong></span>
+        </div>
+        <div class="budget-bar"><div class="budget-fill good" id="proteinBar"></div></div>
+        <div class="text-sm mt-8" id="planSummary">计划合计：0 kcal · 0g 蛋白</div>
+        <div class="budget-hint" id="budgetHint"></div>
+    </div>
+
+    <div class="card">
+        <div class="flex-between">
+            <div class="card-title">🍽️ 今日配餐</div>
+            <span class="text-sm" id="mealsDate"></span>
+        </div>
+        <div id="mealsBody"></div>
+        <div class="meal-total"><span>已吃 / 计划</span><span id="mealsTotal">0 / 0 kcal · 0 / 0g</span></div>
+        <div class="meal-tools">
+            <button id="genPlanBtn" class="primary">✨ 一键生成</button>
+            <button id="copyYesterdayBtn">📋 复制昨天</button>
+            <button id="clearMealsBtn">🗑️ 清空今天</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="flex-between">
             <div class="card-title">✅ 今日执行清单</div>
             <button class="btn-icon" data-edit="checklist" title="编辑清单">✏️</button>
         </div>
@@ -119,14 +185,6 @@
             <span class="text-sm" id="scoreDisplay">今日得分：0 / 0</span>
             <button class="btn btn-outline" id="resetBtn">重置今日</button>
         </div>
-    </div>
-
-    <div class="card">
-        <div class="flex-between">
-            <div class="card-title">🍽️ 今天实际饮食</div>
-            <button class="btn-icon" data-edit="diet" title="编辑饮食">✏️</button>
-        </div>
-        <div id="dietBody"></div>
     </div>
 
     <div class="card">
@@ -170,10 +228,14 @@
 
 <div id="page-settings" class="page">
     <div class="card">
-        <div class="card-title">🎯 目标</div>
+        <div class="card-title">🎯 目标与预算</div>
         <label class="settings-label">目标体重 (kg)</label>
         <input type="number" id="setGoal" class="settings-input" step="0.5" min="30" max="200">
-        <button class="btn btn-primary" id="saveSettingsBtn" style="width:100%;margin-top:12px;">💾 保存目标</button>
+        <label class="settings-label" style="margin-top:12px;">每日热量目标 (kcal)</label>
+        <input type="number" id="setKcal" class="settings-input" step="50" min="800" max="4000">
+        <label class="settings-label" style="margin-top:12px;">每日蛋白目标 (g)</label>
+        <input type="number" id="setProtein" class="settings-input" step="5" min="30" max="300">
+        <button class="btn btn-primary" id="saveSettingsBtn" style="width:100%;margin-top:12px;">💾 保存目标与预算</button>
     </div>
 
     <div class="card">
@@ -235,7 +297,15 @@
     var PENDING_KEY = 'max_fatloss_v12_pending';
     var CFG_KEY = 'max_fatloss_github_cfg';
     var DEFAULT_GOAL = 60;
+    var DEFAULT_KCAL = 1400;
+    var DEFAULT_PROTEIN = 100;
     var API = 'https://api.github.com';
+    var MEAL_SLOTS = [
+        { key: 'breakfast', label: '早餐' },
+        { key: 'lunch', label: '午餐' },
+        { key: 'snack', label: '加餐' },
+        { key: 'dinner', label: '晚餐' }
+    ];
 
     // ===== 状态 =====
     var appData = null;
@@ -283,6 +353,36 @@
     }
 
     // ===== 数据模型 =====
+    function defaultFoods() {
+        return [
+            { id: 'egg', name: '鸡蛋', role: 'protein', kcal: 144, protein: 12.6, carbs: 0.7, fat: 9.5 },
+            { id: 'chicken', name: '鸡胸肉（生）', role: 'protein', kcal: 120, protein: 22.5, carbs: 0, fat: 2.6 },
+            { id: 'shrimp', name: '虾仁', role: 'protein', kcal: 99, protein: 20, carbs: 0.2, fat: 1.4 },
+            { id: 'salmon', name: '三文鱼', role: 'protein', kcal: 208, protein: 20, carbs: 0, fat: 13 },
+            { id: 'tofu', name: '北豆腐', role: 'protein', kcal: 98, protein: 12, carbs: 3, fat: 5 },
+            { id: 'potato', name: '土豆（生）', role: 'carb', kcal: 77, protein: 2, carbs: 17, fat: 0.1 },
+            { id: 'rice', name: '米饭（熟）', role: 'carb', kcal: 116, protein: 2.6, carbs: 25.9, fat: 0.3 },
+            { id: 'sweetpotato', name: '红薯', role: 'carb', kcal: 86, protein: 1.6, carbs: 20, fat: 0.1 },
+            { id: 'corn', name: '玉米（熟）', role: 'carb', kcal: 112, protein: 4, carbs: 22, fat: 1.2 },
+            { id: 'broccoli', name: '西兰花', role: 'veg', kcal: 34, protein: 2.8, carbs: 6.6, fat: 0.4 },
+            { id: 'cabbage', name: '娃娃菜', role: 'veg', kcal: 15, protein: 1.5, carbs: 2.5, fat: 0.2 },
+            { id: 'spinach', name: '菠菜', role: 'veg', kcal: 23, protein: 2.9, carbs: 3.6, fat: 0.4 },
+            { id: 'lettuce', name: '生菜', role: 'veg', kcal: 15, protein: 1.4, carbs: 2.9, fat: 0.2 },
+            { id: 'zucchini', name: '西葫芦', role: 'veg', kcal: 17, protein: 1.2, carbs: 3.1, fat: 0.3 },
+            { id: 'snowpea', name: '荷兰豆', role: 'veg', kcal: 42, protein: 2.8, carbs: 7.5, fat: 0.2 },
+            { id: 'pepper', name: '彩椒', role: 'veg', kcal: 26, protein: 1, carbs: 6, fat: 0.3 },
+            { id: 'asparagus', name: '芦笋', role: 'veg', kcal: 20, protein: 2.2, carbs: 3.9, fat: 0.1 },
+            { id: 'kale', name: '芥蓝', role: 'veg', kcal: 22, protein: 2.8, carbs: 2.6, fat: 0.4 },
+            { id: 'choy', name: '菜心', role: 'veg', kcal: 20, protein: 1.5, carbs: 3, fat: 0.3 },
+            { id: 'mixedveg', name: '混合蔬菜', role: 'veg', kcal: 25, protein: 2, carbs: 5, fat: 0.3 },
+            { id: 'yogurt', name: '无糖酸奶', role: 'dairy', kcal: 60, protein: 3.5, carbs: 5, fat: 3 },
+            { id: 'milk', name: '牛奶', role: 'dairy', kcal: 64, protein: 3.2, carbs: 4.8, fat: 3.6 },
+            { id: 'apple', name: '苹果', role: 'fruit', kcal: 52, protein: 0.3, carbs: 14, fat: 0.2 },
+            { id: 'banana', name: '香蕉', role: 'fruit', kcal: 89, protein: 1.1, carbs: 23, fat: 0.3 },
+            { id: 'oil', name: '烹饪油', role: 'fat', kcal: 900, protein: 0, carbs: 0, fat: 100 }
+        ];
+    }
+
     function defaultContent() {
         return {
             ts: 0,
@@ -307,6 +407,7 @@
                     { label: '晚餐', text: '' }
                 ]
             },
+            foods: defaultFoods(),
             shopping: { title: '本周采购', items: [] },
             targets: ['第2周目标 ≤68kg', '第4周目标 ≤66kg', '第7周目标 ≤63.5kg']
         };
@@ -314,10 +415,11 @@
 
     function defaultData() {
         return {
-            version: 2,
-            settings: { goal: DEFAULT_GOAL, ts: 0 },
+            version: 3,
+            settings: { goal: DEFAULT_GOAL, kcalTarget: DEFAULT_KCAL, proteinTarget: DEFAULT_PROTEIN, ts: 0 },
             history: [],
             checkins: {},
+            meals: {},
             content: defaultContent(),
             updatedAt: new Date().toISOString()
         };
@@ -329,6 +431,10 @@
 
         if (!out.settings || typeof out.settings !== 'object') out.settings = { goal: DEFAULT_GOAL, ts: 0 };
         if (typeof out.settings.goal !== 'number' || isNaN(out.settings.goal)) out.settings.goal = DEFAULT_GOAL;
+        if (typeof out.settings.kcalTarget !== 'number' || isNaN(out.settings.kcalTarget)) out.settings.kcalTarget = DEFAULT_KCAL;
+        if (typeof out.settings.proteinTarget !== 'number' || isNaN(out.settings.proteinTarget)) out.settings.proteinTarget = DEFAULT_PROTEIN;
+        out.settings.kcalTarget = Math.min(4000, Math.max(800, out.settings.kcalTarget));
+        out.settings.proteinTarget = Math.min(300, Math.max(30, out.settings.proteinTarget));
         if (typeof out.settings.ts !== 'number') out.settings.ts = 0;
 
         if (!Array.isArray(out.history)) out.history = [];
@@ -386,8 +492,24 @@
         if (!Array.isArray(c.targets)) c.targets = base.targets.slice();
         c.targets = c.targets.map(function (x) { return String(x); });
 
+        if (!Array.isArray(c.foods) || c.foods.length === 0) c.foods = defaultFoods();
+        c.foods = c.foods.map(function (f) {
+            f = f || {};
+            return {
+                id: f.id ? String(f.id) : ('food_' + Math.random().toString(36).slice(2, 8)),
+                name: f.name ? String(f.name) : '食物',
+                role: ['protein', 'carb', 'veg', 'dairy', 'fruit', 'fat'].indexOf(f.role) >= 0 ? f.role : 'protein',
+                kcal: numOr(f.kcal, 0),
+                protein: numOr(f.protein, 0),
+                carbs: numOr(f.carbs, 0),
+                fat: numOr(f.fat, 0)
+            };
+        });
+
+        normalizeMeals(out);
+
         if (typeof c.ts !== 'number') c.ts = 0;
-        out.version = 2;
+        out.version = 3;
         return out;
     }
 
@@ -593,6 +715,8 @@
         if ((rs.ts || 0) > (out.settings.ts || 0)) {
             out.settings = {
                 goal: typeof rs.goal === 'number' ? rs.goal : out.settings.goal,
+                kcalTarget: typeof rs.kcalTarget === 'number' ? rs.kcalTarget : (out.settings.kcalTarget || DEFAULT_KCAL),
+                proteinTarget: typeof rs.proteinTarget === 'number' ? rs.proteinTarget : (out.settings.proteinTarget || DEFAULT_PROTEIN),
                 ts: rs.ts || 0
             };
         }
@@ -623,6 +747,15 @@
                 return;
             }
             if (!a || (b.ts || 0) > (a.ts || 0)) out.checkins[d] = b;
+        });
+
+        var rmeals = remote.meals || {};
+        out.meals = out.meals || {};
+        Object.keys(rmeals).forEach(function (d) {
+            var a = out.meals[d];
+            var b = rmeals[d];
+            if (!b) return;
+            if (!a || (b.ts || 0) > (a.ts || 0)) out.meals[d] = b;
         });
 
         return out;
@@ -1276,13 +1409,20 @@
 
     function saveSettings() {
         var g = parseFloat(document.getElementById('setGoal').value);
-        if (isNaN(g) || g < 30 || g > 200) { alert('请输入 30~200 的数字'); return; }
+        var kt = parseFloat(document.getElementById('setKcal').value);
+        var pt = parseFloat(document.getElementById('setProtein').value);
+        if (isNaN(g) || g < 30 || g > 200) { alert('体重目标请填 30~200'); return; }
+        if (isNaN(kt) || kt < 800 || kt > 4000) { alert('热量目标请填 800~4000'); return; }
+        if (isNaN(pt) || pt < 30 || pt > 300) { alert('蛋白目标请填 30~300'); return; }
         appData.settings.goal = g;
+        appData.settings.kcalTarget = kt;
+        appData.settings.proteinTarget = pt;
         appData.settings.ts = Date.now();
         markDirty();
         renderDashboard();
         renderChart();
-        alert('✅ 目标已保存：' + g + ' kg');
+        renderBudget();
+        alert('✅ 已保存：目标 ' + g + ' kg · ' + kt + ' kcal · 蛋白 ' + pt + 'g');
     }
 
     function exportData() {
@@ -1447,17 +1587,421 @@
         if (page && page.classList.contains('active')) renderCalendar();
     }
 
+    // ===== 饮食预算 / 今日配餐 =====
+    function numOr(v, d) { return (typeof v === 'number' && isFinite(v)) ? v : d; }
+
+    function defaultSlots() {
+        return {
+            breakfast: { done: false, items: [] },
+            lunch: { done: false, items: [] },
+            snack: { done: false, items: [] },
+            dinner: { done: false, items: [] }
+        };
+    }
+
+    function normalizeItem(it) {
+        if (!it || typeof it !== 'object') return null;
+        var grams = parseFloat(it.grams);
+        if (!isFinite(grams) || grams <= 0) return null;
+        return {
+            name: it.name ? String(it.name) : '食物',
+            grams: grams,
+            kcal100: numOr(it.kcal100, 0),
+            protein100: numOr(it.protein100, 0),
+            carbs100: numOr(it.carbs100, 0),
+            fat100: numOr(it.fat100, 0)
+        };
+    }
+
+    function normalizeMeals(out) {
+        if (!out.meals || typeof out.meals !== 'object') out.meals = {};
+        Object.keys(out.meals).forEach(function (date) {
+            var m = out.meals[date];
+            if (!m || typeof m !== 'object') { delete out.meals[date]; return; }
+            var slots = defaultSlots();
+            MEAL_SLOTS.forEach(function (s) {
+                var src = m.slots && m.slots[s.key];
+                if (!src) return;
+                slots[s.key].done = !!src.done;
+                if (Array.isArray(src.items)) {
+                    slots[s.key].items = src.items.map(normalizeItem).filter(Boolean);
+                }
+            });
+            out.meals[date] = { ts: typeof m.ts === 'number' ? m.ts : 0, slots: slots };
+        });
+    }
+
+    function foodById(id) {
+        var list = (appData && appData.content && appData.content.foods) || [];
+        for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+        return null;
+    }
+
+    function todayMeals() {
+        var today = getTodayStr();
+        if (!appData.meals) appData.meals = {};
+        if (!appData.meals[today]) appData.meals[today] = { ts: 0, slots: defaultSlots() };
+        var m = appData.meals[today];
+        if (!m.slots) m.slots = defaultSlots();
+        MEAL_SLOTS.forEach(function (s) {
+            if (!m.slots[s.key]) m.slots[s.key] = { done: false, items: [] };
+            if (!Array.isArray(m.slots[s.key].items)) m.slots[s.key].items = [];
+        });
+        return m;
+    }
+
+    function itemNutrient(it, key) {
+        return (it[key] || 0) * it.grams / 100;
+    }
+
+    function slotTotals(slot) {
+        var t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+        if (!slot || !Array.isArray(slot.items)) return t;
+        slot.items.forEach(function (it) {
+            t.kcal += itemNutrient(it, 'kcal100');
+            t.protein += itemNutrient(it, 'protein100');
+            t.carbs += itemNutrient(it, 'carbs100');
+            t.fat += itemNutrient(it, 'fat100');
+        });
+        return t;
+    }
+
+    function slotsTotals(slots) {
+        var t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+        MEAL_SLOTS.forEach(function (s) {
+            var st = slotTotals(slots[s.key]);
+            t.kcal += st.kcal;
+            t.protein += st.protein;
+            t.carbs += st.carbs;
+            t.fat += st.fat;
+        });
+        return t;
+    }
+
+    function dayTotals(date, onlyDone) {
+        var t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+        var m = appData.meals && appData.meals[date];
+        if (!m) return t;
+        MEAL_SLOTS.forEach(function (s) {
+            var slot = m.slots[s.key];
+            if (!slot) return;
+            if (onlyDone && !slot.done) return;
+            var st = slotTotals(slot);
+            t.kcal += st.kcal;
+            t.protein += st.protein;
+            t.carbs += st.carbs;
+            t.fat += st.fat;
+        });
+        return t;
+    }
+
+    function foodOptionsHtml() {
+        var roles = [['protein', '蛋白'], ['carb', '主食'], ['veg', '蔬菜'], ['dairy', '奶'], ['fruit', '水果'], ['fat', '油脂']];
+        var foods = appData.content.foods || [];
+        var html = '';
+        roles.forEach(function (pair) {
+            var list = foods.filter(function (f) { return f.role === pair[0]; });
+            if (!list.length) return;
+            html += '<optgroup label="' + pair[1] + '">';
+            list.forEach(function (f) {
+                html += '<option value="' + esc(f.id) + '">' + esc(f.name) + '</option>';
+            });
+            html += '</optgroup>';
+        });
+        return html;
+    }
+
+    function renderBudget() {
+        var today = getTodayStr();
+        var m = todayMeals();
+        var eaten = dayTotals(today, true);
+        var planned = dayTotals(today, false);
+        var kt = appData.settings.kcalTarget;
+        var pt = appData.settings.proteinTarget;
+
+        document.getElementById('kcalEaten').textContent = Math.round(eaten.kcal);
+        document.getElementById('kcalTargetText').textContent = kt;
+        document.getElementById('kcalLeft').textContent = Math.max(0, Math.round(kt - eaten.kcal));
+        document.getElementById('proteinEaten').textContent = Math.round(eaten.protein);
+        document.getElementById('proteinTargetText').textContent = pt;
+        document.getElementById('proteinLeft').textContent = Math.max(0, Math.round(pt - eaten.protein));
+        document.getElementById('kcalBar').style.width = Math.min(100, kt > 0 ? eaten.kcal / kt * 100 : 0) + '%';
+        document.getElementById('proteinBar').style.width = Math.min(100, pt > 0 ? eaten.protein / pt * 100 : 0) + '%';
+        document.getElementById('planSummary').textContent = '计划合计：' + Math.round(planned.kcal) + ' kcal · ' + planned.protein.toFixed(0) + 'g 蛋白';
+        document.getElementById('budgetDate').textContent = formatDateDisplay();
+        document.getElementById('mealsDate').textContent = formatDateDisplay();
+
+        var hints = [];
+        if (planned.kcal > 0 && planned.kcal < kt - 100) {
+            var gap = Math.round(kt - planned.kcal);
+            if (gap > 500) {
+                hints.push('按计划还差 ' + gap + ' kcal，建议加主食、水果或坚果');
+            } else {
+                var rice = Math.max(30, Math.round(gap / 1.16 / 10) * 10);
+                hints.push('按计划还差 ' + gap + ' kcal（约 ' + rice + 'g 米饭）');
+            }
+        } else if (planned.kcal > kt + 100) {
+            hints.push('计划超出 ' + Math.round(planned.kcal - kt) + ' kcal，可减一点主食或油');
+        }
+        if (planned.protein > 0 && planned.protein < pt - 8) {
+            hints.push('蛋白还差 ' + Math.round(pt - planned.protein) + 'g（约 1 个鸡蛋或 50g 鸡胸）');
+        }
+        var hintEl = document.getElementById('budgetHint');
+        hintEl.textContent = hints.join('；');
+        hintEl.className = 'budget-hint' + (hints.length ? ' warn' : '');
+    }
+
+    function renderMeals() {
+        var body = document.getElementById('mealsBody');
+        if (!body) return;
+        var m = todayMeals();
+        var html = '';
+        MEAL_SLOTS.forEach(function (s) {
+            var slot = m.slots[s.key];
+            var st = slotTotals(slot);
+            html += '<div class="meal-slot' + (slot.done ? ' slot-done' : '') + '" data-slot="' + s.key + '">'
+                + '<div class="meal-head">'
+                + '<label><input type="checkbox" class="slot-done-cb"' + (slot.done ? ' checked' : '') + '> ' + s.label + '</label>'
+                + '<span class="meal-sub">' + Math.round(st.kcal) + ' kcal · ' + st.protein.toFixed(1) + 'g 蛋白</span>'
+                + '</div><div class="meal-items">';
+            slot.items.forEach(function (it, i) {
+                html += '<div class="meal-item" data-index="' + i + '">'
+                    + '<span class="mi-name">' + esc(it.name) + '</span>'
+                    + '<input class="mi-grams" type="number" min="1" step="5" value="' + it.grams + '">'
+                    + '<span class="mi-kcal">' + Math.round(itemNutrient(it, 'kcal100')) + ' kcal</span>'
+                    + '<button class="mi-del" data-del="' + i + '">✕</button>'
+                    + '</div>';
+            });
+            html += '</div><div class="meal-add">'
+                + '<select class="add-food">' + foodOptionsHtml() + '</select>'
+                + '<input class="add-grams" type="number" min="1" step="10" value="100">'
+                + '<button class="add-btn">+ 添加</button>'
+                + '</div></div>';
+        });
+        body.innerHTML = html;
+        bindMealEvents();
+
+        var today = getTodayStr();
+        var eaten = dayTotals(today, true);
+        var planned = dayTotals(today, false);
+        document.getElementById('mealsTotal').textContent = Math.round(eaten.kcal) + ' / ' + Math.round(planned.kcal)
+            + ' kcal · ' + eaten.protein.toFixed(0) + ' / ' + planned.protein.toFixed(0) + 'g';
+    }
+
+    function bindMealEvents() {
+        var body = document.getElementById('mealsBody');
+        if (!body) return;
+        var m = todayMeals();
+        body.querySelectorAll('.meal-slot').forEach(function (slotEl) {
+            var key = slotEl.dataset.slot;
+            var slot = m.slots[key];
+            slotEl.querySelector('.slot-done-cb').addEventListener('change', function (e) {
+                slot.done = e.target.checked;
+                m.ts = Date.now();
+                markDirty();
+                renderMeals();
+                renderBudget();
+            });
+            slotEl.querySelectorAll('.meal-item').forEach(function (itemEl) {
+                var i = parseInt(itemEl.dataset.index, 10);
+                itemEl.querySelector('.mi-grams').addEventListener('change', function (e) {
+                    var v = parseFloat(e.target.value);
+                    if (!isFinite(v) || v <= 0) { renderMeals(); return; }
+                    slot.items[i].grams = v;
+                    m.ts = Date.now();
+                    markDirty();
+                    renderMeals();
+                    renderBudget();
+                });
+                itemEl.querySelector('[data-del]').addEventListener('click', function () {
+                    slot.items.splice(i, 1);
+                    m.ts = Date.now();
+                    markDirty();
+                    renderMeals();
+                    renderBudget();
+                });
+            });
+            var sel = slotEl.querySelector('.add-food');
+            var grams = slotEl.querySelector('.add-grams');
+            slotEl.querySelector('.add-btn').addEventListener('click', function () {
+                var f = foodById(sel.value);
+                if (!f) return;
+                var g = parseFloat(grams.value);
+                if (!isFinite(g) || g <= 0) g = 100;
+                slot.items.push({
+                    name: f.name,
+                    grams: g,
+                    kcal100: f.kcal,
+                    protein100: f.protein,
+                    carbs100: f.carbs,
+                    fat100: f.fat
+                });
+                m.ts = Date.now();
+                markDirty();
+                renderMeals();
+                renderBudget();
+            });
+        });
+    }
+
+    function makeFoodItem(f, grams) {
+        return {
+            name: f.name,
+            grams: grams,
+            kcal100: f.kcal,
+            protein100: f.protein,
+            carbs100: f.carbs,
+            fat100: f.fat
+        };
+    }
+
+    function findFood(role, preferredId) {
+        var f = preferredId ? foodById(preferredId) : null;
+        if (f) return f;
+        var list = (appData.content.foods || []).filter(function (x) { return x.role === role; });
+        return list[0] || null;
+    }
+
+    function generatePlan() {
+        var m = todayMeals();
+        var hasItems = MEAL_SLOTS.some(function (s) { return m.slots[s.key].items.length > 0; });
+        if (hasItems && !confirm('今天已有配餐，重新生成会覆盖，继续？')) return;
+
+        var egg = findFood('protein', 'egg');
+        var chicken = findFood('protein', 'chicken') || egg;
+        var yogurt = findFood('dairy', 'yogurt');
+        var potato = findFood('carb', 'potato');
+        var rice = findFood('carb', 'rice') || potato;
+        var veg = findFood('veg', 'mixedveg') || findFood('veg');
+        var banana = findFood('fruit', 'banana');
+        var oil = findFood('fat', 'oil');
+
+        var slots = defaultSlots();
+        if (egg) slots.breakfast.items.push(makeFoodItem(egg, 100));
+        if (yogurt) slots.breakfast.items.push(makeFoodItem(yogurt, 100));
+        if (chicken) slots.lunch.items.push(makeFoodItem(chicken, 150));
+        if (potato) slots.lunch.items.push(makeFoodItem(potato, 80));
+        if (veg) slots.lunch.items.push(makeFoodItem(veg, 200));
+        if (yogurt) slots.snack.items.push(makeFoodItem(yogurt, 100));
+        if (chicken) slots.dinner.items.push(makeFoodItem(chicken, 150));
+        if (veg) slots.dinner.items.push(makeFoodItem(veg, 300));
+
+        var pt = appData.settings.proteinTarget;
+        var kt = appData.settings.kcalTarget;
+        var totals = slotsTotals(slots);
+
+        // 蛋白不够：加鸡胸（午/晚各最多 250g）
+        var guard = 0;
+        while (totals.protein < pt - 5 && chicken && guard < 40) {
+            var grow = [];
+            MEAL_SLOTS.forEach(function (s) {
+                slots[s.key].items.forEach(function (it) {
+                    if (it.name === chicken.name && it.grams < 250) grow.push(it);
+                });
+            });
+            if (!grow.length) break;
+            grow[0].grams += 10;
+            totals = slotsTotals(slots);
+            guard++;
+        }
+
+        // 热量不够：午餐加米饭（最多 300g）
+        guard = 0;
+        while (totals.kcal < kt - 100 && rice && guard < 40) {
+            var riceItem = null;
+            slots.lunch.items.forEach(function (it) { if (it.name === rice.name) riceItem = it; });
+            if (!riceItem) {
+                riceItem = makeFoodItem(rice, 60);
+                slots.lunch.items.push(riceItem);
+            } else if (riceItem.grams >= 300) {
+                break;
+            } else {
+                riceItem.grams += 20;
+            }
+            totals = slotsTotals(slots);
+            guard++;
+        }
+
+        // 还不够：加水果 / 少量油
+        if (totals.kcal < kt - 200 && banana) {
+            slots.snack.items.push(makeFoodItem(banana, 100));
+            totals = slotsTotals(slots);
+        }
+        if (totals.kcal < kt - 100 && oil) {
+            var grams = Math.min(15, Math.max(5, Math.round((kt - totals.kcal) / 9 / 5) * 5));
+            slots.dinner.items.push(makeFoodItem(oil, grams));
+        }
+
+        m.slots = slots;
+        m.ts = Date.now();
+        markDirty();
+        renderMeals();
+        renderBudget();
+    }
+
+    function copyYesterday() {
+        var d = new Date();
+        d.setDate(d.getDate() - 1);
+        var y = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        var src = appData.meals && appData.meals[y];
+        var has = false;
+        if (src && src.slots) {
+            MEAL_SLOTS.forEach(function (s) {
+                if (src.slots[s.key] && src.slots[s.key].items && src.slots[s.key].items.length) has = true;
+            });
+        }
+        if (!has) { alert('昨天没有配餐记录'); return; }
+        if (!confirm('把昨天的配餐复制到今天？')) return;
+
+        var slots = defaultSlots();
+        MEAL_SLOTS.forEach(function (s) {
+            var ss = src.slots[s.key] || { items: [] };
+            slots[s.key].done = false;
+            slots[s.key].items = (ss.items || []).map(function (it) {
+                return {
+                    name: it.name,
+                    grams: it.grams,
+                    kcal100: it.kcal100,
+                    protein100: it.protein100,
+                    carbs100: it.carbs100,
+                    fat100: it.fat100
+                };
+            });
+        });
+        var m = todayMeals();
+        m.slots = slots;
+        m.ts = Date.now();
+        markDirty();
+        renderMeals();
+        renderBudget();
+    }
+
+    function clearMeals() {
+        if (!confirm('清空今天的配餐？')) return;
+        var m = todayMeals();
+        m.slots = defaultSlots();
+        m.ts = Date.now();
+        markDirty();
+        renderMeals();
+        renderBudget();
+    }
+
     // ===== 总渲染 =====
     function renderAll() {
         renderDashboard();
+        renderMeals();
+        renderBudget();
         renderChecklist();
-        renderDiet();
         renderShopping();
         renderTargets();
         renderChart();
         syncPlanIfActive();
         var goalInput = document.getElementById('setGoal');
         if (goalInput && document.activeElement !== goalInput) goalInput.value = appData.settings.goal;
+        var kcalInput = document.getElementById('setKcal');
+        if (kcalInput && document.activeElement !== kcalInput) kcalInput.value = appData.settings.kcalTarget;
+        var proteinInput = document.getElementById('setProtein');
+        if (proteinInput && document.activeElement !== proteinInput) proteinInput.value = appData.settings.proteinTarget;
     }
 
     // ===== 事件绑定 =====
@@ -1469,6 +2013,9 @@
         document.getElementById('exportBtn').addEventListener('click', exportData);
         document.getElementById('exportBtn2').addEventListener('click', exportData);
         document.getElementById('resetBtn').addEventListener('click', resetToday);
+        document.getElementById('genPlanBtn').addEventListener('click', generatePlan);
+        document.getElementById('copyYesterdayBtn').addEventListener('click', copyYesterday);
+        document.getElementById('clearMealsBtn').addEventListener('click', clearMeals);
         document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
         document.getElementById('clearDataBtn').addEventListener('click', clearLocalData);
         document.getElementById('importBtn').addEventListener('click', function () {
