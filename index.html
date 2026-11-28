@@ -110,6 +110,14 @@
         .meal-tools button { background:#f1f5f9; border:none; padding:8px 14px; border-radius:999px; font-size:13px; cursor:pointer; }
         .meal-tools button.primary { background:#dc2626; color:#fff; }
         .slot-done .meal-items { opacity:.55; }
+        .mi-unit, .add-unit { font-size:11px; color:#94a3b8; width:18px; flex-shrink:0; }
+        .food-group-title { font-size:13px; color:#94a3b8; font-weight:600; margin:14px 0 6px; }
+        .food-row { display:flex; align-items:center; gap:6px; padding:9px 0; border-bottom:1px solid #f1f5f9; }
+        .food-main { flex:1; min-width:0; }
+        .food-main b { font-size:14px; }
+        .food-sub { display:block; font-size:11px; color:#94a3b8; margin-top:2px; line-height:1.5; }
+        .food-edit, .food-del { background:none; border:none; cursor:pointer; font-size:15px; padding:4px 2px; flex-shrink:0; }
+        .food-del { color:#dc2626; }
         @media (max-width:380px) { .meal-item .mi-name { min-width:66px; } .meal-head .meal-sub { font-size:11px; } }
     </style>
 </head>
@@ -229,6 +237,63 @@
     </div>
 </div>
 
+<div id="page-foods" class="page">
+    <div class="card">
+        <div class="card-title">🍎 食物库</div>
+        <p class="text-sm">常用食物已内置。少见的、包装上的特殊食物可以自己加；能量按包装上的 kJ 填，会自动换算成 kcal。</p>
+        <div id="foodsBody"></div>
+    </div>
+
+    <div class="card" id="foodFormCard">
+        <div class="card-title" id="foodFormTitle">➕ 添加食物</div>
+        <div class="form-grid">
+            <div>
+                <label class="settings-label">名称</label>
+                <input id="foodName" class="settings-input" placeholder="乳酸菌饮品" autocapitalize="off">
+            </div>
+            <div>
+                <label class="settings-label">分类</label>
+                <select id="foodRole" class="settings-input">
+                    <option value="protein">蛋白</option>
+                    <option value="carb">主食</option>
+                    <option value="veg">蔬菜</option>
+                    <option value="dairy">奶</option>
+                    <option value="fruit">水果</option>
+                    <option value="fat">油脂</option>
+                    <option value="drink">饮料</option>
+                </select>
+            </div>
+            <div>
+                <label class="settings-label">计量单位</label>
+                <select id="foodUnit" class="settings-input">
+                    <option value="g">克 (g)</option>
+                    <option value="ml">毫升 (ml)</option>
+                </select>
+            </div>
+            <div>
+                <label class="settings-label">能量单位</label>
+                <select id="foodEnergyUnit" class="settings-input">
+                    <option value="kj">千焦 (kJ)</option>
+                    <option value="kcal">千卡 (kcal)</option>
+                </select>
+            </div>
+        </div>
+        <label class="settings-label" style="margin-top:12px;">能量（每 100g / 100ml）</label>
+        <input id="foodEnergy" type="number" class="settings-input" step="0.1" min="0" placeholder="284">
+        <div class="form-grid" style="margin-top:12px;">
+            <div><label class="settings-label">蛋白质 (g)</label><input id="foodProtein" type="number" class="settings-input" step="0.1" min="0" placeholder="1.1"></div>
+            <div><label class="settings-label">碳水 (g)</label><input id="foodCarbs" type="number" class="settings-input" step="0.1" min="0" placeholder="15.6"></div>
+            <div><label class="settings-label">脂肪 (g)</label><input id="foodFat" type="number" class="settings-input" step="0.1" min="0" placeholder="0"></div>
+            <div><label class="settings-label">钠 (mg)</label><input id="foodSodium" type="number" class="settings-input" step="1" min="0" placeholder="30"></div>
+        </div>
+        <div class="editor-actions">
+            <button class="btn btn-primary" id="saveFoodBtn">添加食物</button>
+            <button class="btn btn-outline" id="cancelFoodBtn" style="display:none;">取消编辑</button>
+        </div>
+        <p class="text-sm mt-8">能量可填包装上的 kJ 或 kcal；修改食物只影响以后添加的配餐，不会改动已经加进去的记录。</p>
+    </div>
+</div>
+
 <div id="page-settings" class="page">
     <div class="card">
         <div class="card-title">🎯 目标与预算</div>
@@ -287,6 +352,7 @@
 <div class="bottom-nav">
     <div class="nav-item active" data-page="today"><span class="nav-icon">📋</span>今日</div>
     <div class="nav-item" data-page="plan"><span class="nav-icon">📅</span>计划</div>
+    <div class="nav-item" data-page="foods"><span class="nav-icon">🍎</span>食物</div>
     <div class="nav-item" data-page="settings"><span class="nav-icon">⚙️</span>设置</div>
 </div>
 
@@ -319,6 +385,7 @@
     var pushTimer = null;
     var editMode = { checklist: false, diet: false, shopping: false, targets: false };
     var mealDraft = {};
+    var editingFoodId = null;
 
     // ===== 小工具 =====
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -359,6 +426,13 @@
 
     // ===== 数据模型 =====
     function defaultFoods() {
+        var sodium = {
+            egg: 142, chicken: 63, shrimp: 111, salmon: 59, tofu: 7,
+            potato: 6, rice: 1, sweetpotato: 55, corn: 1,
+            broccoli: 33, cabbage: 57, spinach: 79, lettuce: 28, zucchini: 8,
+            snowpea: 4, pepper: 3, asparagus: 2, kale: 29, choy: 26, mixedveg: 25,
+            yogurt: 40, milk: 44, apple: 1, banana: 1, oil: 0
+        };
         return [
             { id: 'egg', name: '鸡蛋', role: 'protein', kcal: 144, protein: 12.6, carbs: 0.7, fat: 9.5 },
             { id: 'chicken', name: '鸡胸肉（生）', role: 'protein', kcal: 120, protein: 22.5, carbs: 0, fat: 2.6 },
@@ -385,7 +459,12 @@
             { id: 'apple', name: '苹果', role: 'fruit', kcal: 52, protein: 0.3, carbs: 14, fat: 0.2 },
             { id: 'banana', name: '香蕉', role: 'fruit', kcal: 89, protein: 1.1, carbs: 23, fat: 0.3 },
             { id: 'oil', name: '烹饪油', role: 'fat', kcal: 900, protein: 0, carbs: 0, fat: 100 }
-        ];
+        ].map(function (f) {
+            f.unit = 'g';
+            f.sodium = sodium[f.id] || 0;
+            f.kj = Math.round(f.kcal * 4.184);
+            return f;
+        });
     }
 
     function slimChecklist() {
@@ -499,20 +578,40 @@
         c.targets = c.targets.map(function (x) { return String(x); });
 
         if (!Array.isArray(c.foods) || c.foods.length === 0) c.foods = defaultFoods();
+        var defaultsById = {};
+        defaultFoods().forEach(function (x) { defaultsById[x.id] = x; });
         c.foods = c.foods.map(function (f) {
             f = f || {};
+            var d = defaultsById[f.id] || null;
             return {
                 id: f.id ? String(f.id) : ('food_' + Math.random().toString(36).slice(2, 8)),
                 name: f.name ? String(f.name) : '食物',
-                role: ['protein', 'carb', 'veg', 'dairy', 'fruit', 'fat'].indexOf(f.role) >= 0 ? f.role : 'protein',
+                role: ['protein', 'carb', 'veg', 'dairy', 'fruit', 'fat', 'drink'].indexOf(f.role) >= 0 ? f.role : 'protein',
+                unit: f.unit === 'ml' ? 'ml' : 'g',
                 kcal: numOr(f.kcal, 0),
+                kj: numOr(f.kj, d ? d.kj : Math.round(numOr(f.kcal, 0) * 4.184)),
                 protein: numOr(f.protein, 0),
                 carbs: numOr(f.carbs, 0),
-                fat: numOr(f.fat, 0)
+                fat: numOr(f.fat, 0),
+                sodium: numOr(f.sodium, d ? d.sodium : 0)
             };
         });
 
         normalizeMeals(out);
+
+        // 用食物库补全已记录配餐的单位/钠（老数据没有这些字段）
+        var foodsByName = {};
+        c.foods.forEach(function (f) { foodsByName[f.name] = f; });
+        Object.keys(out.meals).forEach(function (date) {
+            MEAL_SLOTS.forEach(function (s) {
+                (out.meals[date].slots[s.key].items || []).forEach(function (it) {
+                    var f = foodsByName[it.name];
+                    if (!f) return;
+                    if (!it.unit) it.unit = f.unit;
+                    if (!it.sodium100) it.sodium100 = f.sodium;
+                });
+            });
+        });
 
         // v3 -> v4：清单从 10 项瘦身为 6 项（称重 + 5 个习惯），历史打卡同步重映射
         if (oldVersion < DATA_VERSION && Array.isArray(c.checklist) && c.checklist.length === 10) {
@@ -1524,7 +1623,7 @@
         document.querySelectorAll('.page').forEach(function (p) { p.classList.remove('active'); });
         var page = document.getElementById('page-' + name);
         if (page) page.classList.add('active');
-        var map = { today: 0, plan: 1, settings: 2 };
+        var map = { today: 0, plan: 1, foods: 2, settings: 3 };
         document.querySelectorAll('.nav-item').forEach(function (n, i) {
             n.classList.toggle('active', i === map[name]);
         });
@@ -1662,10 +1761,12 @@
         return {
             name: it.name ? String(it.name) : '食物',
             grams: grams,
+            unit: it.unit === 'ml' ? 'ml' : (it.unit === 'g' ? 'g' : ''),
             kcal100: numOr(it.kcal100, 0),
             protein100: numOr(it.protein100, 0),
             carbs100: numOr(it.carbs100, 0),
-            fat100: numOr(it.fat100, 0)
+            fat100: numOr(it.fat100, 0),
+            sodium100: numOr(it.sodium100, 0)
         };
     }
 
@@ -1711,31 +1812,33 @@
     }
 
     function slotTotals(slot) {
-        var t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+        var t = { kcal: 0, protein: 0, carbs: 0, fat: 0, sodium: 0 };
         if (!slot || !Array.isArray(slot.items)) return t;
         slot.items.forEach(function (it) {
             t.kcal += itemNutrient(it, 'kcal100');
             t.protein += itemNutrient(it, 'protein100');
             t.carbs += itemNutrient(it, 'carbs100');
             t.fat += itemNutrient(it, 'fat100');
+            t.sodium += itemNutrient(it, 'sodium100');
         });
         return t;
     }
 
     function slotsTotals(slots) {
-        var t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+        var t = { kcal: 0, protein: 0, carbs: 0, fat: 0, sodium: 0 };
         MEAL_SLOTS.forEach(function (s) {
             var st = slotTotals(slots[s.key]);
             t.kcal += st.kcal;
             t.protein += st.protein;
             t.carbs += st.carbs;
             t.fat += st.fat;
+            t.sodium += st.sodium;
         });
         return t;
     }
 
     function dayTotals(date, onlyDone) {
-        var t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+        var t = { kcal: 0, protein: 0, carbs: 0, fat: 0, sodium: 0 };
         var m = appData.meals && appData.meals[date];
         if (!m) return t;
         MEAL_SLOTS.forEach(function (s) {
@@ -1747,12 +1850,13 @@
             t.protein += st.protein;
             t.carbs += st.carbs;
             t.fat += st.fat;
+            t.sodium += st.sodium;
         });
         return t;
     }
 
     function foodOptionsHtml() {
-        var roles = [['protein', '蛋白'], ['carb', '主食'], ['veg', '蔬菜'], ['dairy', '奶'], ['fruit', '水果'], ['fat', '油脂']];
+        var roles = [['protein', '蛋白'], ['carb', '主食'], ['veg', '蔬菜'], ['drink', '饮料'], ['dairy', '奶'], ['fruit', '水果'], ['fat', '油脂']];
         var foods = appData.content.foods || [];
         var html = '';
         roles.forEach(function (pair) {
@@ -1783,7 +1887,7 @@
         document.getElementById('proteinLeft').textContent = Math.max(0, Math.round(pt - eaten.protein));
         document.getElementById('kcalBar').style.width = Math.min(100, kt > 0 ? eaten.kcal / kt * 100 : 0) + '%';
         document.getElementById('proteinBar').style.width = Math.min(100, pt > 0 ? eaten.protein / pt * 100 : 0) + '%';
-        document.getElementById('planSummary').textContent = '计划合计：' + Math.round(planned.kcal) + ' kcal · ' + planned.protein.toFixed(0) + 'g 蛋白';
+        document.getElementById('planSummary').textContent = '计划合计：' + Math.round(planned.kcal) + ' kcal · ' + planned.protein.toFixed(0) + 'g 蛋白 · ' + Math.round(planned.sodium) + 'mg 钠';
         document.getElementById('budgetDate').textContent = formatDateDisplay();
         document.getElementById('mealsDate').textContent = formatDateDisplay();
 
@@ -1824,6 +1928,7 @@
                 html += '<div class="meal-item" data-index="' + i + '">'
                     + '<span class="mi-name">' + esc(it.name) + '</span>'
                     + '<input class="mi-grams" type="number" min="1" step="5" value="' + it.grams + '">'
+                    + '<span class="mi-unit">' + esc(it.unit || 'g') + '</span>'
                     + '<span class="mi-kcal">' + Math.round(itemNutrient(it, 'kcal100')) + ' kcal</span>'
                     + '<button class="mi-del" data-del="' + i + '">✕</button>'
                     + '</div>';
@@ -1831,6 +1936,7 @@
             html += '</div><div class="meal-add">'
                 + '<select class="add-food">' + foodOptionsHtml() + '</select>'
                 + '<input class="add-grams" type="number" min="1" step="10" value="100">'
+                + '<span class="add-unit">g</span>'
                 + '<button class="add-btn">+ 添加</button>'
                 + '</div></div>';
         });
@@ -1892,15 +1998,21 @@
             var grams = slotEl.querySelector('.add-grams');
             var draft = mealDraft[key];
             if (draft) {
-                if (draft.foodId) sel.value = draft.foodId;
+                if (draft.foodId && foodById(draft.foodId)) sel.value = draft.foodId;
                 if (typeof draft.grams === 'number' && draft.grams > 0) grams.value = draft.grams;
+            }
+            var unitEl = slotEl.querySelector('.add-unit');
+            function updateUnit() {
+                var f = foodById(sel.value);
+                if (f && unitEl) unitEl.textContent = f.unit || 'g';
             }
             function saveDraft() {
                 mealDraft[key] = { foodId: sel.value, grams: parseFloat(grams.value) || 100 };
             }
-            sel.addEventListener('change', saveDraft);
+            sel.addEventListener('change', function () { saveDraft(); updateUnit(); });
             grams.addEventListener('input', saveDraft);
             grams.addEventListener('change', saveDraft);
+            updateUnit();
             slotEl.querySelector('.add-btn').addEventListener('click', function () {
                 var c = current();
                 var f = foodById(sel.value);
@@ -1908,14 +2020,7 @@
                 var g = parseFloat(grams.value);
                 if (!isFinite(g) || g <= 0) g = 100;
                 saveDraft();
-                c.slot.items.push({
-                    name: f.name,
-                    grams: g,
-                    kcal100: f.kcal,
-                    protein100: f.protein,
-                    carbs100: f.carbs,
-                    fat100: f.fat
-                });
+                c.slot.items.push(makeFoodItem(f, g));
                 touchMeal(c.m);
                 markDirty();
                 renderMeals();
@@ -1928,10 +2033,12 @@
         return {
             name: f.name,
             grams: grams,
+            unit: f.unit || 'g',
             kcal100: f.kcal,
             protein100: f.protein,
             carbs100: f.carbs,
-            fat100: f.fat
+            fat100: f.fat,
+            sodium100: f.sodium || 0
         };
     }
 
@@ -2041,10 +2148,12 @@
                 return {
                     name: it.name,
                     grams: it.grams,
+                    unit: it.unit || 'g',
                     kcal100: it.kcal100,
                     protein100: it.protein100,
                     carbs100: it.carbs100,
-                    fat100: it.fat100
+                    fat100: it.fat100,
+                    sodium100: it.sodium100 || 0
                 };
             });
         });
@@ -2083,6 +2192,156 @@
         renderBudget();
     }
 
+    // ===== 食物库配置 =====
+    function foodRoleLabel(role) {
+        return {
+            protein: '蛋白', carb: '主食', veg: '蔬菜',
+            drink: '饮料', dairy: '奶', fruit: '水果', fat: '油脂'
+        }[role] || '其他';
+    }
+
+    function renderFoods() {
+        var body = document.getElementById('foodsBody');
+        if (!body) return;
+        var roles = ['protein', 'carb', 'veg', 'drink', 'dairy', 'fruit', 'fat'];
+        var foods = (appData.content.foods || []).slice().sort(function (a, b) {
+            var ra = roles.indexOf(a.role);
+            var rb = roles.indexOf(b.role);
+            if (ra !== rb) return ra - rb;
+            return String(a.name).localeCompare(String(b.name), 'zh');
+        });
+        if (!foods.length) {
+            body.innerHTML = '<p class="text-sm">还没有食物，先在下面添加一个。</p>';
+            return;
+        }
+        var html = '';
+        var lastRole = null;
+        foods.forEach(function (f) {
+            if (f.role !== lastRole) {
+                lastRole = f.role;
+                html += '<div class="food-group-title">' + foodRoleLabel(f.role) + '</div>';
+            }
+            html += '<div class="food-row" data-id="' + esc(f.id) + '">'
+                + '<div class="food-main"><b>' + esc(f.name) + '</b>'
+                + '<span class="food-sub">' + Math.round(f.kj) + ' kJ（' + f.kcal.toFixed(1) + ' kcal） · '
+                + f.protein.toFixed(1) + 'g 蛋白 · ' + f.carbs.toFixed(1) + 'g 碳水 · '
+                + f.fat.toFixed(1) + 'g 脂肪 · ' + Math.round(f.sodium) + 'mg 钠 / 100' + f.unit
+                + '</span></div>'
+                + '<button class="food-edit" data-edit-food="' + esc(f.id) + '" title="编辑">✏️</button>'
+                + '<button class="food-del" data-del-food="' + esc(f.id) + '" title="删除">✕</button>'
+                + '</div>';
+        });
+        body.innerHTML = html;
+        body.querySelectorAll('[data-edit-food]').forEach(function (btn) {
+            btn.addEventListener('click', function () { editFood(this.dataset.editFood); });
+        });
+        body.querySelectorAll('[data-del-food]').forEach(function (btn) {
+            btn.addEventListener('click', function () { deleteFood(this.dataset.delFood); });
+        });
+    }
+
+    function resetFoodForm() {
+        editingFoodId = null;
+        ['foodName', 'foodEnergy', 'foodProtein', 'foodCarbs', 'foodFat', 'foodSodium'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        document.getElementById('foodRole').value = 'protein';
+        document.getElementById('foodUnit').value = 'g';
+        document.getElementById('foodEnergyUnit').value = 'kj';
+        document.getElementById('foodFormTitle').textContent = '➕ 添加食物';
+        document.getElementById('saveFoodBtn').textContent = '添加食物';
+        document.getElementById('cancelFoodBtn').style.display = 'none';
+    }
+
+    function editFood(id) {
+        var f = foodById(id);
+        if (!f) return;
+        editingFoodId = id;
+        document.getElementById('foodName').value = f.name;
+        document.getElementById('foodRole').value = f.role;
+        document.getElementById('foodUnit').value = f.unit || 'g';
+        document.getElementById('foodEnergyUnit').value = 'kj';
+        document.getElementById('foodEnergy').value = Math.round(f.kj * 10) / 10;
+        document.getElementById('foodProtein').value = f.protein;
+        document.getElementById('foodCarbs').value = f.carbs;
+        document.getElementById('foodFat').value = f.fat;
+        document.getElementById('foodSodium').value = f.sodium;
+        document.getElementById('foodFormTitle').textContent = '✏️ 编辑食物';
+        document.getElementById('saveFoodBtn').textContent = '保存修改';
+        document.getElementById('cancelFoodBtn').style.display = '';
+        var card = document.getElementById('foodFormCard');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function deleteFood(id) {
+        var f = foodById(id);
+        if (!f) return;
+        if (!confirm('删除「' + f.name + '」？已经加到配餐里的记录不会受影响。')) return;
+        appData.content.foods = (appData.content.foods || []).filter(function (x) { return x.id !== id; });
+        if (editingFoodId === id) resetFoodForm();
+        touchContent();
+        renderFoods();
+        renderMeals();
+        renderBudget();
+    }
+
+    function saveFood() {
+        var name = document.getElementById('foodName').value.trim();
+        var role = document.getElementById('foodRole').value;
+        var unit = document.getElementById('foodUnit').value === 'ml' ? 'ml' : 'g';
+        var energyUnit = document.getElementById('foodEnergyUnit').value;
+        var energy = parseFloat(document.getElementById('foodEnergy').value);
+        var protein = parseFloat(document.getElementById('foodProtein').value);
+        var carbs = parseFloat(document.getElementById('foodCarbs').value);
+        var fat = parseFloat(document.getElementById('foodFat').value);
+        var sodium = parseFloat(document.getElementById('foodSodium').value);
+
+        if (!name) { alert('请填名称'); return; }
+        if (!isFinite(energy) || energy < 0) { alert('请填有效的能量'); return; }
+        protein = (isFinite(protein) && protein >= 0) ? protein : 0;
+        carbs = (isFinite(carbs) && carbs >= 0) ? carbs : 0;
+        fat = (isFinite(fat) && fat >= 0) ? fat : 0;
+        sodium = (isFinite(sodium) && sodium >= 0) ? sodium : 0;
+
+        var kj = energyUnit === 'kj' ? energy : energy * 4.184;
+        var kcal = kj / 4.184;
+        var food = {
+            id: editingFoodId || ('food_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)),
+            name: name,
+            role: role,
+            unit: unit,
+            kj: Math.round(kj * 10) / 10,
+            kcal: Math.round(kcal * 10) / 10,
+            protein: protein,
+            carbs: carbs,
+            fat: fat,
+            sodium: sodium
+        };
+
+        if (editingFoodId) {
+            appData.content.foods = (appData.content.foods || []).map(function (f) {
+                return f.id === editingFoodId ? food : f;
+            });
+        } else {
+            appData.content.foods = (appData.content.foods || []).concat([food]);
+        }
+
+        touchContent();
+        renderFoods();
+        renderMeals();
+        renderBudget();
+        resetFoodForm();
+        alert('✅ 已保存：' + name + '（' + Math.round(food.kcal) + ' kcal / 100' + unit + '）');
+    }
+
+    function bindFoodForm() {
+        var save = document.getElementById('saveFoodBtn');
+        if (save) save.addEventListener('click', saveFood);
+        var cancel = document.getElementById('cancelFoodBtn');
+        if (cancel) cancel.addEventListener('click', resetFoodForm);
+    }
+
     // ===== 总渲染 =====
     function renderAll() {
         renderDashboard();
@@ -2091,6 +2350,7 @@
         renderChecklist();
         renderShopping();
         renderTargets();
+        renderFoods();
         renderChart();
         syncPlanIfActive();
         var goalInput = document.getElementById('setGoal');
@@ -2131,6 +2391,7 @@
         });
         document.getElementById('cfgClearBtn').addEventListener('click', clearCfg);
         document.getElementById('syncChip').addEventListener('click', function () { switchPage('settings'); });
+        bindFoodForm();
 
         document.querySelectorAll('[data-edit]').forEach(function (btn) {
             btn.addEventListener('click', function () {
