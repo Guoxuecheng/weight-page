@@ -908,7 +908,17 @@
             var a = out.meals[d];
             var b = rmeals[d];
             if (!b) return;
-            if (!a || (b.ts || 0) > (a.ts || 0)) out.meals[d] = b;
+            if (!a) { out.meals[d] = b; return; }
+            // 按餐次合并：某台设备改了早餐，不会覆盖另一台设备的午餐
+            var slots = {};
+            MEAL_SLOTS.forEach(function (s) {
+                var sa = a.slots && a.slots[s.key];
+                var sb = b.slots && b.slots[s.key];
+                if (!sa) { if (sb) slots[s.key] = sb; return; }
+                if (!sb) { slots[s.key] = sa; return; }
+                slots[s.key] = ((sb.ts || 0) > (sa.ts || 0)) ? sb : sa;
+            });
+            out.meals[d] = { ts: Math.max(a.ts || 0, b.ts || 0), slots: slots };
         });
 
         return out;
@@ -1747,10 +1757,10 @@
 
     function defaultSlots() {
         return {
-            breakfast: { done: false, items: [] },
-            lunch: { done: false, items: [] },
-            snack: { done: false, items: [] },
-            dinner: { done: false, items: [] }
+            breakfast: { done: false, items: [], ts: 0 },
+            lunch: { done: false, items: [], ts: 0 },
+            snack: { done: false, items: [], ts: 0 },
+            dinner: { done: false, items: [], ts: 0 }
         };
     }
 
@@ -1783,6 +1793,9 @@
                 if (Array.isArray(src.items)) {
                     slots[s.key].items = src.items.map(normalizeItem).filter(Boolean);
                 }
+                slots[s.key].ts = typeof src.ts === 'number'
+                    ? src.ts
+                    : (typeof m.ts === 'number' ? m.ts : 0);
             });
             out.meals[date] = { ts: typeof m.ts === 'number' ? m.ts : 0, slots: slots };
         });
@@ -1954,6 +1967,17 @@
         m.ts = Math.max(Date.now(), (m.ts || 0) + 1);
     }
 
+    function touchSlot(m, key) {
+        var slot = m.slots[key];
+        var stamp = Math.max(Date.now(), (slot.ts || 0) + 1, (m.ts || 0) + 1);
+        slot.ts = stamp;
+        m.ts = stamp;
+    }
+
+    function stampSlots(slots, ts) {
+        MEAL_SLOTS.forEach(function (s) { slots[s.key].ts = ts; });
+    }
+
     function bindMealEvents() {
         var body = document.getElementById('mealsBody');
         if (!body) return;
@@ -1966,7 +1990,7 @@
             slotEl.querySelector('.slot-done-cb').addEventListener('change', function (e) {
                 var c = current();
                 c.slot.done = e.target.checked;
-                touchMeal(c.m);
+                touchSlot(c.m, key);
                 markDirty();
                 renderMeals();
                 renderBudget();
@@ -1979,7 +2003,7 @@
                     var v = parseFloat(e.target.value);
                     if (!it || !isFinite(v) || v <= 0) { renderMeals(); return; }
                     it.grams = v;
-                    touchMeal(c.m);
+                    touchSlot(c.m, key);
                     markDirty();
                     renderMeals();
                     renderBudget();
@@ -1988,7 +2012,7 @@
                     var c = current();
                     if (i >= c.slot.items.length) return;
                     c.slot.items.splice(i, 1);
-                    touchMeal(c.m);
+                    touchSlot(c.m, key);
                     markDirty();
                     renderMeals();
                     renderBudget();
@@ -2021,7 +2045,7 @@
                 if (!isFinite(g) || g <= 0) g = 100;
                 saveDraft();
                 c.slot.items.push(makeFoodItem(f, g));
-                touchMeal(c.m);
+                touchSlot(c.m, key);
                 markDirty();
                 renderMeals();
                 renderBudget();
@@ -2119,8 +2143,10 @@
             slots.dinner.items.push(makeFoodItem(oil, grams));
         }
 
+        var stamp = Date.now();
+        stampSlots(slots, stamp);
         m.slots = slots;
-        touchMeal(m);
+        m.ts = stamp;
         markDirty();
         renderMeals();
         renderBudget();
@@ -2158,8 +2184,10 @@
             });
         });
         var m = todayMeals();
+        var stamp = Date.now();
+        stampSlots(slots, stamp);
         m.slots = slots;
-        touchMeal(m);
+        m.ts = stamp;
         markDirty();
         renderMeals();
         renderBudget();
@@ -2168,8 +2196,11 @@
     function clearMeals() {
         if (!confirm('清空今天的配餐？')) return;
         var m = todayMeals();
-        m.slots = defaultSlots();
-        touchMeal(m);
+        var slots = defaultSlots();
+        var stamp = Date.now();
+        stampSlots(slots, stamp);
+        m.slots = slots;
+        m.ts = stamp;
         markDirty();
         renderMeals();
         renderBudget();
@@ -2185,8 +2216,8 @@
         if (potato) items.push(makeFoodItem(potato, 80));
         if (veg) items.push(makeFoodItem(veg, 200));
         var m = todayMeals();
-        m.slots.lunch = { done: false, items: items };
-        touchMeal(m);
+        m.slots.lunch = { done: false, items: items, ts: 0 };
+        touchSlot(m, 'lunch');
         markDirty();
         renderMeals();
         renderBudget();
