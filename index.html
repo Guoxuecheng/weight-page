@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#f5f7fa">
+    <title>MAx的体重管理</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+        body { background:#f5f7fa; padding:16px 12px 85px; max-width:560px; margin:0 auto; color:#1e293b; }
+        .card { background:white; border-radius:20px; padding:18px 16px; margin-bottom:16px; box-shadow:0 2px 8px rgba(0,0,0,0.04); }
+        .card-title { font-size:16px; font-weight:600; margin-bottom:12px; }
+        .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+        .header h1 { font-size:22px; font-weight:650; }
+        .sync-row { display:flex; justify-content:flex-end; margin-bottom:10px; }
+        .sync-chip { font-size:12px; padding:4px 10px; border-radius:999px; background:#f1f5f9; color:#94a3b8; cursor:pointer; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+        .weight-number { font-size:36px; font-weight:700; }
+        .weight-unit { font-size:16px; color:#64748b; }
+        .weight-time { font-size:13px; color:#94a3b8; margin-top:-2px; }
+        .progress-bar-bg { width:100%; height:8px; background:#e2e8f0; border-radius:99px; margin-top:10px; overflow:hidden; }
+        .progress-fill { height:100%; width:0%; background:linear-gradient(90deg,#ef4444,#f97316); border-radius:99px; transition:width 0.3s; }
+        .checklist { list-style:none; }
+        .checklist li { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #f1f5f9; font-size:15px; }
+        .checklist input[type="checkbox"] { width:20px; height:20px; accent-color:#dc2626; flex-shrink:0; cursor:pointer; }
+        .checklist label { flex:1; cursor:pointer; }
+        .checklist .hint { font-size:12px; color:#94a3b8; display:block; }
+        .checklist .done label { text-decoration:line-through; color:#94a3b8; }
+        .btn { background:#f1f5f9; border:none; padding:10px 18px; border-radius:999px; font-size:14px; cursor:pointer; }
+        .btn-primary { background:#dc2626; color:white; }
+        .btn-outline { background:transparent; border:1.5px solid #e2e8f0; }
+        .btn-icon { background:none; border:none; font-size:16px; cursor:pointer; padding:2px 6px; line-height:1; }
+        .btn-mini { background:#fef2f2; color:#dc2626; border:none; border-radius:8px; width:30px; height:30px; cursor:pointer; flex-shrink:0; font-size:13px; }
+        .bottom-nav { position:fixed; bottom:0; left:0; right:0; background:white; border-top:1px solid #e2e8f0; display:flex; justify-content:space-around; padding:8px 0 12px; max-width:560px; margin:0 auto; z-index:10; }
+        .nav-item { font-size:12px; color:#64748b; text-align:center; flex:1; cursor:pointer; }
+        .nav-item.active { color:#dc2626; font-weight:600; }
+        .nav-icon { font-size:20px; display:block; margin-bottom:2px; }
+        .page { display:none; }
+        .page.active { display:block; }
+        .text-sm { font-size:13px; color:#64748b; }
+        .flex-between { display:flex; justify-content:space-between; align-items:center; }
+        .mt-8 { margin-top:8px; }
+        .calendar-grid { display:grid; grid-template-columns: repeat(7, 1fr); gap:4px; margin-top:8px; }
+        .calendar-day-header { text-align:center; font-size:12px; color:#94a3b8; padding:4px 0; font-weight:500; }
+        .calendar-day { aspect-ratio:1/1; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:10px; background:#f8fafc; font-size:13px; position:relative; cursor:pointer; }
+        .calendar-day.today { background:#fee2e2; font-weight:600; }
+        .calendar-day.future { opacity:0.4; pointer-events:none; }
+        .calendar-day.past-done { background:#dcfce7; }
+        .calendar-day.past-miss { background:#fff1f0; }
+        .calendar-day .day-num { font-weight:500; }
+        .calendar-day .status-icon { font-size:10px; margin-top:1px; line-height:1; }
+        .month-label { font-size:15px; font-weight:600; margin:12px 0 6px; }
+        .recent-list { font-size:13px; line-height:1.6; margin-top:6px; }
+        .recent-list span { display:inline-block; margin-right:10px; }
+        .diet-box { background:#f8fafc; border-radius:14px; padding:12px; font-size:14px; line-height:1.9; }
+        .diet-box .note { color:#dc2626; margin-top:4px; }
+        .shopping-list { columns:2 130px; column-gap:12px; font-size:13px; line-height:1.8; list-style:disc inside; }
+        .targets { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:#64748b; margin-top:8px; }
+        .editor { display:flex; flex-direction:column; gap:8px; }
+        .editor-row { display:flex; gap:6px; align-items:flex-start; flex-wrap:wrap; }
+        .editor-row input, .editor-row textarea { border:1px solid #e2e8f0; border-radius:10px; padding:8px; font-size:14px; font-family:inherit; background:#fff; }
+        .in-icon { width:46px; text-align:center; }
+        .in-text { flex:1; min-width:120px; }
+        .in-hint { width:118px; }
+        .in-label { width:74px; }
+        .in-body { flex:1; min-width:140px; resize:vertical; }
+        .in-note, .in-title { width:100%; }
+        .in-lock { display:flex; align-items:center; gap:4px; font-size:12px; color:#64748b; white-space:nowrap; height:34px; }
+        .in-lock input { width:16px; height:16px; }
+        .editor-actions { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+        .chart-wrap { position:relative; }
+        .spark { width:100%; height:auto; display:block; touch-action:pan-y; }
+        .chart-tip { position:absolute; transform:translate(-50%,-120%); background:#1e293b; color:white; font-size:12px; padding:6px 8px; border-radius:8px; pointer-events:none; white-space:nowrap; z-index:5; line-height:1.4; }
+        .chart-empty { background:#f1f5f9; border-radius:12px; min-height:120px; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:14px; }
+        .chart-axis { font-size:10px; fill:#94a3b8; }
+        .settings-label { font-size:14px; font-weight:500; display:block; }
+        .settings-input { width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:12px; font-size:16px; margin-top:4px; background:#fff; }
+        .status-detail { font-size:13px; padding:10px 12px; border-radius:12px; background:#f8fafc; margin-bottom:12px; color:#94a3b8; line-height:1.5; }
+        .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+        .hint-warn { font-size:12px; color:#b45309; line-height:1.6; margin-top:10px; }
+        @media (max-width:380px) { .form-grid { grid-template-columns:1fr; } .in-hint { width:100%; } }
+    </style>
+</head>
+<body>
+
+<div id="page-today" class="page active">
+    <div class="header">
+        <h1>🔥 MAx的体重管理</h1>
+        <span class="date" id="todayDate">--</span>
+    </div>
+    <div class="sync-row">
+        <span class="sync-chip" id="syncChip" title="点击进入同步设置">⛅ 仅本机保存</span>
+    </div>
+
+    <div class="card">
+        <div class="weight-row flex-between">
+            <div>
+                <span class="weight-number" id="currentWeight">--</span><span class="weight-unit">kg</span>
+                <span style="font-size:14px;color:#94a3b8;margin-left:6px;" id="weightJin"></span>
+                <div class="weight-time" id="lastRecordTime">上次记录：--</div>
+            </div>
+            <div style="font-size:15px;">目标 <span style="font-weight:600;color:#dc2626;" id="goalDisplay">60 kg</span></div>
+        </div>
+        <div class="progress-bar-bg">
+            <div class="progress-fill" id="progressFill" style="width:0%;"></div>
+        </div>
+        <div class="flex-between mt-8 text-sm">
+            <span>已减 <strong id="lostWeight">--</strong> kg</span>
+            <span>还需 <strong id="needLost">--</strong> kg</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="flex-between">
+            <div class="card-title">✅ 今日执行清单</div>
+            <button class="btn-icon" data-edit="checklist" title="编辑清单">✏️</button>
+        </div>
+        <div id="checklistBody"></div>
+        <div class="flex-between mt-8">
+            <span class="text-sm" id="scoreDisplay">今日得分：0 / 0</span>
+            <button class="btn btn-outline" id="resetBtn">重置今日</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="flex-between">
+            <div class="card-title">🍽️ 今天实际饮食</div>
+            <button class="btn-icon" data-edit="diet" title="编辑饮食">✏️</button>
+        </div>
+        <div id="dietBody"></div>
+    </div>
+
+    <div class="card">
+        <div class="flex-between">
+            <div class="card-title" id="shoppingTitle">🛒 本周采购</div>
+            <button class="btn-icon" data-edit="shopping" title="编辑采购">✏️</button>
+        </div>
+        <div id="shoppingBody"></div>
+    </div>
+
+    <div class="card">
+        <div class="flex-between">
+            <div class="card-title">📈 体重趋势</div>
+            <button class="btn-icon" data-edit="targets" title="编辑阶段目标">✏️</button>
+        </div>
+        <div class="chart-wrap">
+            <div id="chartTip" class="chart-tip" hidden></div>
+            <div id="chartBox"></div>
+        </div>
+        <div id="targetsBox" class="targets"></div>
+    </div>
+
+    <div class="btn-group" style="display:flex;gap:10px;margin-top:12px;">
+        <button class="btn btn-primary" style="flex:1;" id="recordWeightBtn">✏️ 记录新体重</button>
+        <button class="btn btn-outline" id="exportBtn">📤 导出</button>
+    </div>
+
+    <div class="card" id="recentRecordsCard" style="display:none;">
+        <div class="card-title">📋 今日记录</div>
+        <div class="recent-list" id="recentRecords"></div>
+    </div>
+</div>
+
+<div id="page-plan" class="page">
+    <div class="card">
+        <div class="card-title">📅 减脂日历 · 两个月冲刺</div>
+        <div id="calendarContainer"></div>
+        <p class="text-sm mt-8">🟢 当日全部完成 &nbsp; 🔴 未完成 &nbsp; ⚪ 未到 &nbsp; 📍 今天</p>
+    </div>
+</div>
+
+<div id="page-settings" class="page">
+    <div class="card">
+        <div class="card-title">🎯 目标</div>
+        <label class="settings-label">目标体重 (kg)</label>
+        <input type="number" id="setGoal" class="settings-input" step="0.5" min="30" max="200">
+        <button class="btn btn-primary" id="saveSettingsBtn" style="width:100%;margin-top:12px;">💾 保存目标</button>
+    </div>
+
+    <div class="card">
+        <div class="card-title">☁️ GitHub 同步</div>
+        <div class="status-detail" id="syncStatusDetail">未配置</div>
+        <div class="form-grid">
+            <div>
+                <label class="settings-label">仓库所有者</label>
+                <input id="cfgOwner" class="settings-input" placeholder="github 用户名" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div>
+                <label class="settings-label">私有数据仓库</label>
+                <input id="cfgRepo" class="settings-input" placeholder="max-body-data" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div>
+                <label class="settings-label">分支</label>
+                <input id="cfgBranch" class="settings-input" placeholder="main" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div>
+                <label class="settings-label">数据文件</label>
+                <input id="cfgPath" class="settings-input" placeholder="data.json" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
+        </div>
+        <label class="settings-label" style="margin-top:12px;">Fine-grained Token</label>
+        <input id="cfgToken" type="password" class="settings-input" placeholder="github_pat_..." autocomplete="off" autocapitalize="none" spellcheck="false">
+        <div class="editor-actions">
+            <button class="btn btn-primary" id="cfgSaveBtn">保存并测试</button>
+            <button class="btn btn-outline" id="cfgSyncBtn">立即同步</button>
+        </div>
+        <button class="btn btn-outline" id="cfgClearBtn" style="width:100%;margin-top:8px;color:#dc2626;">断开同步</button>
+        <p class="hint-warn">Token 只保存在本机浏览器。数据仓库必须是<b>私有</b>仓库；Token 建议仅勾选该仓库的 “Contents: Read and write” 权限。</p>
+    </div>
+
+    <div class="card">
+        <div class="card-title">🗄️ 数据管理</div>
+        <div style="display:grid;gap:10px;">
+            <button class="btn btn-outline" id="exportBtn2">📤 导出备份 (JSON)</button>
+            <button class="btn btn-outline" id="importBtn">📥 导入备份</button>
+            <input type="file" id="importFile" accept="application/json,.json" style="display:none;">
+            <button class="btn btn-outline" id="clearDataBtn" style="color:#dc2626;">🗑️ 清除本机缓存</button>
+        </div>
+        <p class="text-sm mt-8">本机缓存用于离线使用；清除本机缓存不会删除 GitHub 上的云端数据，下次打开会重新拉取。</p>
+    </div>
+</div>
+
+<div class="bottom-nav">
+    <div class="nav-item active" data-page="today"><span class="nav-icon">📋</span>今日</div>
+    <div class="nav-item" data-page="plan"><span class="nav-icon">📅</span>计划</div>
+    <div class="nav-item" data-page="settings"><span class="nav-icon">⚙️</span>设置</div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    // ===== 常量 =====
+    var STORAGE_KEY = 'max_fatloss_v12';
+    var LEGACY_KEY = 'max_fatloss_v11';
+    var PENDING_KEY = 'max_fatloss_v12_pending';
+    var CFG_KEY = 'max_fatloss_github_cfg';
+    var DEFAULT_GOAL = 60;
+    var API = 'https://api.github.com';
+
+    // ===== 状态 =====
+    var appData = null;
+    var cfg = { owner: 'Guoxuecheng', repo: 'Personal-Diet-Management', branch: 'main', path: 'data.json', token: '' };
+    var pendingPush = false;
+    var syncing = false;
+    var pushTimer = null;
+    var editMode = { checklist: false, diet: false, shopping: false, targets: false };
+
+    // ===== 小工具 =====
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    function getTodayStr() {
+        var d = new Date();
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+    function timeNowHM() {
+        var d = new Date();
+        return pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+    function formatDateDisplay() {
+        var d = new Date();
+        return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    }
+    function startOfToday() {
+        var d = new Date();
+        d.setHours(0, 0, 0, 0);
+        return d;
+    }
+    function parseTs(dateStr, timeStr) {
+        var d = String(dateStr || '').split('-').map(Number);
+        var t = String(timeStr || '00:00').split(':').map(Number);
+        if (d.length < 3 || isNaN(d[0])) return 0;
+        return new Date(d[0], (d[1] || 1) - 1, d[2] || 1, t[0] || 0, t[1] || 0).getTime();
+    }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function cmpHistory(a, b) {
+        var ka = a.date + ' ' + (a.time || '');
+        var kb = b.date + ' ' + (b.time || '');
+        if (ka !== kb) return ka < kb ? -1 : 1;
+        return (a.ts || 0) - (b.ts || 0);
+    }
+
+    // ===== 数据模型 =====
+    function defaultContent() {
+        return {
+            ts: 0,
+            checklist: [
+                { icon: '🌅', text: '空腹称重', hint: '称重后自动打勾', locked: true },
+                { icon: '🥣', text: '早餐', hint: '' },
+                { icon: '💊', text: '服药（遵医嘱）', hint: '' },
+                { icon: '🍱', text: '午餐', hint: '' },
+                { icon: '🥜', text: '下午加餐', hint: '' },
+                { icon: '🥬', text: '晚餐', hint: '' },
+                { icon: '🚫', text: '没喝含糖饮料 / 没吃零食当晚饭', hint: '' },
+                { icon: '💊', text: '复合维生素1片（午饭后）', hint: '' },
+                { icon: '🚶', text: '步行1万步', hint: '' },
+                { icon: '💤', text: '23:30前睡觉', hint: '' }
+            ],
+            diet: {
+                note: '',
+                rows: [
+                    { label: '早餐', text: '' },
+                    { label: '午餐', text: '' },
+                    { label: '加餐', text: '' },
+                    { label: '晚餐', text: '' }
+                ]
+            },
+            shopping: { title: '本周采购', items: [] },
+            targets: ['第2周目标 ≤68kg', '第4周目标 ≤66kg', '第7周目标 ≤63.5kg']
+        };
+    }
+
+    function defaultData() {
+        return {
+            version: 2,
+            settings: { goal: DEFAULT_GOAL, ts: 0 },
+            history: [],
+            checkins: {},
+            content: defaultContent(),
+            updatedAt: new Date().toISOString()
+        };
+    }
+
+    function normalizeData(d) {
+        var out = (d && typeof d === 'object') ? d : {};
+        var base = defaultContent();
+
+        if (!out.settings || typeof out.settings !== 'object') out.settings = { goal: DEFAULT_GOAL, ts: 0 };
+        if (typeof out.settings.goal !== 'number' || isNaN(out.settings.goal)) out.settings.goal = DEFAULT_GOAL;
+        if (typeof out.settings.ts !== 'number') out.settings.ts = 0;
+
+        if (!Array.isArray(out.history)) out.history = [];
+        out.history = out.history.filter(function (h) {
+            return h && typeof h.weight === 'number' && !isNaN(h.weight) && h.date;
+        }).map(function (h) {
+            return {
+                date: String(h.date),
+                time: h.time ? String(h.time) : '00:00',
+                weight: h.weight,
+                ts: typeof h.ts === 'number' ? h.ts : parseTs(h.date, h.time || '00:00')
+            };
+        });
+
+        if (!out.checkins || typeof out.checkins !== 'object') out.checkins = {};
+        Object.keys(out.checkins).forEach(function (day) {
+            var c = out.checkins[day];
+            if (Array.isArray(c)) {
+                out.checkins[day] = { v: c.map(Boolean), ts: parseTs(day, '23:59') };
+            } else if (!c || !Array.isArray(c.v)) {
+                delete out.checkins[day];
+            } else {
+                c.v = c.v.map(Boolean);
+                if (typeof c.ts !== 'number') c.ts = parseTs(day, '23:59');
+            }
+        });
+
+        if (!out.content || typeof out.content !== 'object') out.content = base;
+        var c = out.content;
+
+        if (!Array.isArray(c.checklist) || c.checklist.length === 0) c.checklist = base.checklist;
+        c.checklist = c.checklist.map(function (it) {
+            it = it || {};
+            return {
+                icon: it.icon ? String(it.icon) : '',
+                text: it.text ? String(it.text) : '',
+                hint: it.hint ? String(it.hint) : '',
+                locked: !!it.locked
+            };
+        });
+
+        if (!c.diet || typeof c.diet !== 'object') c.diet = { note: '', rows: [] };
+        if (!Array.isArray(c.diet.rows)) c.diet.rows = [];
+        c.diet.rows = c.diet.rows.map(function (r) {
+            r = r || {};
+            return { label: r.label ? String(r.label) : '', text: r.text ? String(r.text) : '' };
+        });
+        if (typeof c.diet.note !== 'string') c.diet.note = '';
+
+        if (!c.shopping || typeof c.shopping !== 'object') c.shopping = { title: '本周采购', items: [] };
+        if (!Array.isArray(c.shopping.items)) c.shopping.items = [];
+        c.shopping.items = c.shopping.items.map(function (x) { return String(x); });
+        if (!c.shopping.title) c.shopping.title = '本周采购';
+
+        if (!Array.isArray(c.targets)) c.targets = base.targets.slice();
+        c.targets = c.targets.map(function (x) { return String(x); });
+
+        if (typeof c.ts !== 'number') c.ts = 0;
+        out.version = 2;
+        return out;
+    }
+
+    function migrateLegacy() {
+        var raw = localStorage.getItem(LEGACY_KEY);
+        if (!raw) return null;
+        var old;
+        try { old = JSON.parse(raw); } catch (e) { return null; }
+        var data = defaultData();
+        if (old.goal) data.settings.goal = old.goal;
+        data.settings.ts = Date.now();
+        if (Array.isArray(old.history)) {
+            old.history.forEach(function (h) {
+                if (!h || typeof h.weight !== 'number') return;
+                data.history.push({
+                    date: h.date,
+                    time: h.time || '00:00',
+                    weight: h.weight,
+                    ts: parseTs(h.date, h.time || '00:00')
+                });
+            });
+        }
+        if (old.checkins && typeof old.checkins === 'object') {
+            Object.keys(old.checkins).forEach(function (day) {
+                var v = old.checkins[day];
+                if (Array.isArray(v)) {
+                    data.checkins[day] = { v: v.map(Boolean), ts: parseTs(day, '23:59') };
+                }
+            });
+        }
+        return normalizeData(data);
+    }
+
+    function loadData() {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+            try { return normalizeData(JSON.parse(raw)); } catch (e) {}
+        }
+        var legacy = migrateLegacy();
+        if (legacy) {
+            localStorage.removeItem(LEGACY_KEY);
+            saveData(legacy);
+            return legacy;
+        }
+        return normalizeData(defaultData());
+    }
+
+    function saveData(d) {
+        d = d || appData;
+        d.updatedAt = new Date().toISOString();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+    }
+
+    function latestRecord() {
+        if (!appData.history.length) return null;
+        return appData.history.slice().sort(cmpHistory).pop();
+    }
+    function earliestRecord() {
+        if (!appData.history.length) return null;
+        return appData.history.slice().sort(cmpHistory)[0];
+    }
+
+    // ===== 配置 =====
+    function isConfigured() {
+        return !!(cfg.token && cfg.owner && cfg.repo);
+    }
+
+    function loadCfg() {
+        cfg = { owner: 'Guoxuecheng', repo: 'Personal-Diet-Management', branch: 'main', path: 'data.json', token: '' };
+        try {
+            var raw = localStorage.getItem(CFG_KEY);
+            if (raw) {
+                var saved = JSON.parse(raw);
+                Object.keys(cfg).forEach(function (k) {
+                    if (typeof saved[k] === 'string') cfg[k] = saved[k];
+                });
+            }
+        } catch (e) {}
+    }
+
+    function persistCfg() {
+        localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+    }
+
+    function fillCfgForm() {
+        document.getElementById('cfgOwner').value = cfg.owner || '';
+        document.getElementById('cfgRepo').value = cfg.repo || '';
+        document.getElementById('cfgBranch').value = cfg.branch || 'main';
+        document.getElementById('cfgPath').value = cfg.path || 'data.json';
+        document.getElementById('cfgToken').value = cfg.token || '';
+    }
+
+    function readCfgFromForm() {
+        cfg.owner = document.getElementById('cfgOwner').value.trim();
+        cfg.repo = document.getElementById('cfgRepo').value.trim();
+        cfg.branch = document.getElementById('cfgBranch').value.trim() || 'main';
+        cfg.path = document.getElementById('cfgPath').value.trim() || 'data.json';
+        cfg.token = document.getElementById('cfgToken').value.trim();
+    }
+
+    // ===== 状态显示 =====
+    function setStatus(state, text) {
+        var conf = {
+            unconfigured: ['#94a3b8', '⛅'],
+            syncing: ['#d97706', '🔄'],
+            synced: ['#16a34a', '✅'],
+            pending: ['#d97706', '⏳'],
+            error: ['#dc2626', '⚠️'],
+            offline: ['#94a3b8', '📴']
+        }[state] || ['#94a3b8', '⛅'];
+        var chip = document.getElementById('syncChip');
+        var detail = document.getElementById('syncStatusDetail');
+        if (chip) {
+            chip.textContent = conf[1] + ' ' + text;
+            chip.style.color = conf[0];
+            chip.dataset.state = state;
+        }
+        if (detail) {
+            detail.textContent = text;
+            detail.style.color = conf[0];
+        }
+    }
+
+    // ===== GitHub API =====
+    function repoBaseUrl() {
+        return API + '/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo);
+    }
+
+    function contentsUrl(withRef) {
+        var path = (cfg.path || 'data.json').split('/').filter(Boolean).map(encodeURIComponent).join('/');
+        var url = repoBaseUrl() + '/contents/' + path;
+        if (withRef) url += '?ref=' + encodeURIComponent(cfg.branch || 'main');
+        return url;
+    }
+
+    function ghFetch(url, opts) {
+        opts = opts || {};
+        var headers = Object.assign({
+            'Authorization': 'Bearer ' + cfg.token,
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28'
+        }, opts.headers || {});
+        if (opts.body) headers['Content-Type'] = 'application/json';
+        var init = Object.assign({}, opts, { headers: headers });
+        return fetch(url, init).catch(function () {
+            throw new Error('网络错误，请检查网络后重试');
+        });
+    }
+
+    function ghError(res) {
+        return res.json().then(function (j) {
+            var msg = (j && j.message) ? j.message : '';
+            if (res.status === 401) return 'Token 无效或已过期' + (msg ? '（' + msg + '）' : '');
+            if (res.status === 403) return '没有权限：请确认 Token 已勾选该私有仓库的 Contents 读写' + (msg ? '（' + msg + '）' : '');
+            if (res.status === 404) return '仓库/分支/文件不存在，或 Token 没有该仓库权限';
+            if (res.status === 409) return '远端数据刚刚被修改，正在重试';
+            if (res.status === 422) return '提交被拒绝：' + (msg || 'Token 权限不足');
+            return 'HTTP ' + res.status + (msg ? '：' + msg : '');
+        }, function () {
+            return 'HTTP ' + res.status;
+        });
+    }
+
+    function b64encodeUtf8(str) {
+        var bytes = new TextEncoder().encode(str);
+        var bin = '';
+        var chunk = 0x8000;
+        for (var i = 0; i < bytes.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(bin);
+    }
+
+    function b64decodeUtf8(b64) {
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+    }
+
+    function fetchRemote() {
+        return ghFetch(contentsUrl(true)).then(function (res) {
+            if (res.status === 404) return null;
+            if (!res.ok) return ghError(res).then(function (m) { throw new Error(m); });
+            return res.json().then(function (j) {
+                var raw = (j.content || '').replace(/\s/g, '');
+                if (!raw) throw new Error('远端数据文件为空');
+                var data;
+                try { data = JSON.parse(b64decodeUtf8(raw)); }
+                catch (e) { throw new Error('远端数据文件不是有效 JSON'); }
+                return { data: data, sha: j.sha };
+            });
+        });
+    }
+
+    // ===== 合并（多设备） =====
+    function mergeData(local, remote) {
+        if (!remote || typeof remote !== 'object') return local;
+        var out = JSON.parse(JSON.stringify(local));
+
+        if (!out.settings) out.settings = { goal: DEFAULT_GOAL, ts: 0 };
+        var rs = remote.settings || {};
+        if ((rs.ts || 0) > (out.settings.ts || 0)) {
+            out.settings = {
+                goal: typeof rs.goal === 'number' ? rs.goal : out.settings.goal,
+                ts: rs.ts || 0
+            };
+        }
+
+        var rc = remote.content;
+        if (rc && typeof rc === 'object' && (rc.ts || 0) > ((out.content && out.content.ts) || 0)) {
+            out.content = JSON.parse(JSON.stringify(rc));
+        }
+
+        var map = {};
+        function add(h) {
+            if (!h || typeof h.weight !== 'number' || !h.date) return;
+            var k = h.date + '|' + (h.time || '') + '|' + h.weight;
+            if (!map[k] || (h.ts || 0) > (map[k].ts || 0)) map[k] = h;
+        }
+        (out.history || []).forEach(add);
+        (remote.history || []).forEach(add);
+        out.history = Object.keys(map).map(function (k) { return map[k]; }).sort(cmpHistory);
+
+        var rck = remote.checkins || {};
+        out.checkins = out.checkins || {};
+        Object.keys(rck).forEach(function (d) {
+            var a = out.checkins[d];
+            var b = rck[d];
+            if (!b) return;
+            if (Array.isArray(b)) {
+                if (!a) out.checkins[d] = { v: b.map(Boolean), ts: parseTs(d, '23:59') };
+                return;
+            }
+            if (!a || (b.ts || 0) > (a.ts || 0)) out.checkins[d] = b;
+        });
+
+        return out;
+    }
+
+    // ===== 保存 / 同步 =====
+    function isEditing() {
+        var el = document.activeElement;
+        if (!el) return false;
+        var tag = el.tagName;
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    }
+
+    function markDirty() {
+        saveData();
+        pendingPush = true;
+        localStorage.setItem(PENDING_KEY, '1');
+        if (isConfigured()) {
+            setStatus('pending', '待同步');
+            schedulePush();
+        }
+    }
+
+    function schedulePush() {
+        if (!isConfigured()) return;
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(function () { pushRemote(); }, 3000);
+    }
+
+    function pushRemote() {
+        if (!isConfigured()) {
+            setStatus('unconfigured', '未配置同步（仅本机保存）');
+            return Promise.resolve();
+        }
+        if (syncing) {
+            schedulePush();
+            return Promise.resolve();
+        }
+        syncing = true;
+        setStatus('syncing', '同步中…');
+
+        return fetchRemote().then(function (remote) {
+            if (remote && remote.data) {
+                var merged = normalizeData(mergeData(appData, remote.data));
+                var changed = JSON.stringify(merged) !== JSON.stringify(appData);
+                appData = merged;
+                saveData();
+                // 远端有更新时刷新界面；正在输入时不打断
+                if (changed && !isEditing()) renderAll();
+            }
+            var body = {
+                message: 'update data ' + new Date().toISOString(),
+                content: b64encodeUtf8(JSON.stringify(appData, null, 2)),
+                branch: cfg.branch || 'main'
+            };
+            if (remote && remote.sha) body.sha = remote.sha;
+
+            return ghFetch(contentsUrl(false), {
+                method: 'PUT',
+                body: JSON.stringify(body),
+                keepalive: true
+            }).then(function (res) {
+                if (res.status === 409) {
+                    syncing = false;
+                    return pushRemote();
+                }
+                if (!res.ok) return ghError(res).then(function (m) { throw new Error(m); });
+                pendingPush = false;
+                localStorage.removeItem(PENDING_KEY);
+                setStatus('synced', '已同步 ' + timeNowHM());
+            });
+        }).catch(function (e) {
+            setStatus('error', '同步失败：' + e.message);
+        }).then(function () {
+            syncing = false;
+        });
+    }
+
+    function pullOnBoot() {
+        setStatus('syncing', '拉取数据…');
+        return fetchRemote().then(function (remote) {
+            if (remote && remote.data) {
+                appData = normalizeData(mergeData(appData, remote.data));
+                saveData();
+                renderAll();
+            }
+            if (pendingPush || !remote) {
+                return pushRemote();
+            }
+            setStatus('synced', '已是最新 ' + timeNowHM());
+        }).catch(function (e) {
+            setStatus('error', '拉取失败：' + e.message);
+        });
+    }
+
+    function saveAndTest() {
+        readCfgFromForm();
+        persistCfg();
+        if (!isConfigured()) {
+            setStatus('unconfigured', '未配置同步（仅本机保存）');
+            alert('请填写仓库所有者、仓库名和 Token');
+            return;
+        }
+        setStatus('syncing', '测试连接…');
+        ghFetch(repoBaseUrl()).then(function (res) {
+            if (!res.ok) return ghError(res).then(function (m) { throw new Error(m); });
+            return res.json();
+        }).then(function (repo) {
+            return fetchRemote().then(function (remote) {
+                if (remote && remote.data) {
+                    appData = normalizeData(mergeData(appData, remote.data));
+                    saveData();
+                    renderAll();
+                    setStatus('synced', '已连接并拉取数据');
+                    if (repo && repo.private === false) {
+                        alert('✅ 连接成功，已拉取远端数据。\n\n⚠️ 注意：这个仓库是公开的，体重数据会公开可见，建议改用私有仓库。');
+                    } else {
+                        alert('✅ 连接成功，已拉取 ' + appData.history.length + ' 条体重记录。');
+                        if (pendingPush) pushRemote();
+                    }
+                } else {
+                    setStatus('pending', '已连接，首次同步将创建数据文件');
+                    if (repo && repo.private === false) {
+                        alert('✅ 连接成功。\n\n⚠️ 注意：这个仓库是公开的，体重数据会公开可见。');
+                    }
+                    return pushRemote();
+                }
+            });
+        }).catch(function (e) {
+            setStatus('error', '连接失败：' + e.message);
+            alert('❌ 连接失败：' + e.message);
+        });
+    }
+
+    function clearCfg() {
+        if (!confirm('断开 GitHub 同步？本机缓存会保留，可随时重新连接。')) return;
+        cfg = { owner: 'Guoxuecheng', repo: 'Personal-Diet-Management', branch: 'main', path: 'data.json', token: '' };
+        localStorage.removeItem(CFG_KEY);
+        fillCfgForm();
+        setStatus('unconfigured', '未配置同步（仅本机保存）');
+    }
+
+    // ===== 打卡 / 渲染 =====
+    function hasWeightOn(dateStr) {
+        for (var i = 0; i < appData.history.length; i++) {
+            if (appData.history[i].date === dateStr) return true;
+        }
+        return false;
+    }
+
+    function displayCheckins(dateStr, len) {
+        var rec = appData.checkins[dateStr];
+        var stored = (rec && Array.isArray(rec.v)) ? rec.v : [];
+        var weighed = hasWeightOn(dateStr);
+        var out = [];
+        for (var i = 0; i < len; i++) {
+            var item = appData.content.checklist[i];
+            // “自动”项（空腹称重）以当天是否有体重记录为准
+            out[i] = (item && item.locked) ? weighed : !!stored[i];
+        }
+        return out;
+    }
+
+    function renderDashboard() {
+        var latest = latestRecord();
+        var first = earliestRecord();
+        var goal = appData.settings.goal;
+        var w = latest ? latest.weight : null;
+        var startW = first ? first.weight : (latest ? latest.weight : null);
+
+        document.getElementById('currentWeight').textContent = w != null ? w.toFixed(2) : '--';
+        document.getElementById('weightJin').textContent = w != null ? (w * 2).toFixed(1) + '斤' : '';
+        document.getElementById('lastRecordTime').textContent = '上次记录：' + (latest ? (latest.date + ' ' + (latest.time || '')).trim() : '--');
+        document.getElementById('goalDisplay').textContent = goal + ' kg';
+
+        var lost = (w != null && startW != null) ? Math.max(0, startW - w) : 0;
+        var need = (w != null) ? Math.max(0, w - goal) : 0;
+        document.getElementById('lostWeight').textContent = w != null ? lost.toFixed(2) : '--';
+        document.getElementById('needLost').textContent = w != null ? need.toFixed(2) : '--';
+
+        var total = startW != null ? startW - goal : 0;
+        var done = (startW != null && w != null) ? startW - w : 0;
+        var pct = total > 0 ? Math.min(100, Math.max(0, (done / total) * 100)) : 0;
+        document.getElementById('progressFill').style.width = pct.toFixed(1) + '%';
+
+        document.getElementById('todayDate').textContent = formatDateDisplay();
+
+        // 今日多次记录
+        var today = getTodayStr();
+        var todays = appData.history.filter(function (h) { return h.date === today; }).sort(cmpHistory);
+        var card = document.getElementById('recentRecordsCard');
+        var div = document.getElementById('recentRecords');
+        if (todays.length > 1) {
+            card.style.display = 'block';
+            div.innerHTML = todays.slice().reverse().map(function (h) {
+                return '<span>' + esc(h.time || '') + ' → ' + h.weight.toFixed(2) + ' kg</span><br>';
+            }).join('');
+        } else {
+            card.style.display = 'none';
+        }
+    }
+
+    function renderChecklist() {
+        var body = document.getElementById('checklistBody');
+        var list = appData.content.checklist;
+
+        if (editMode.checklist) {
+            var html = '<div class="editor">';
+            list.forEach(function (it, i) {
+                html += '<div class="editor-row" data-index="' + i + '">'
+                    + '<input class="in-icon" value="' + esc(it.icon) + '" placeholder="图标" maxlength="4">'
+                    + '<input class="in-text" value="' + esc(it.text) + '" placeholder="内容">'
+                    + '<input class="in-hint" value="' + esc(it.hint) + '" placeholder="提示（可空）">'
+                    + '<label class="in-lock" title="记录体重后自动完成"><input type="checkbox" ' + (it.locked ? 'checked' : '') + '> 自动</label>'
+                    + '<button class="btn-mini" data-remove="' + i + '" title="删除">✕</button>'
+                    + '</div>';
+            });
+            html += '</div><div class="editor-actions">'
+                + '<button class="btn btn-outline" id="addChecklistItem">+ 添加一项</button>'
+                + '<button class="btn btn-outline" id="doneEdit">完成</button>'
+                + '</div>';
+            body.innerHTML = html;
+            bindChecklistEditor();
+            updateScore();
+            return;
+        }
+
+        var checks = displayCheckins(getTodayStr(), list.length);
+        var out = '<ul class="checklist">';
+        list.forEach(function (it, i) {
+            out += '<li class="' + (checks[i] ? 'done' : '') + '">'
+                + '<input type="checkbox" id="chk-' + i + '" data-index="' + i + '"'
+                + (checks[i] ? ' checked' : '') + (it.locked ? ' disabled' : '') + '>'
+                + '<label for="chk-' + i + '">' + (it.icon ? esc(it.icon) + ' ' : '') + esc(it.text)
+                + (it.hint ? '<span class="hint">' + esc(it.hint) + '</span>' : '')
+                + '</label></li>';
+        });
+        out += '</ul>';
+        body.innerHTML = out;
+
+        body.querySelectorAll('input[type="checkbox"]:not([disabled])').forEach(function (cb) {
+            cb.addEventListener('change', onCheckToggle);
+        });
+        updateScore();
+    }
+
+    function bindChecklistEditor() {
+        var body = document.getElementById('checklistBody');
+        body.querySelectorAll('.editor-row').forEach(function (row) {
+            var i = parseInt(row.dataset.index, 10);
+            var icon = row.querySelector('.in-icon');
+            var text = row.querySelector('.in-text');
+            var hint = row.querySelector('.in-hint');
+            var lock = row.querySelector('.in-lock input');
+            function upd() {
+                appData.content.checklist[i].icon = icon.value.trim();
+                appData.content.checklist[i].text = text.value;
+                appData.content.checklist[i].hint = hint.value.trim();
+                appData.content.checklist[i].locked = lock.checked;
+                touchContent();
+            }
+            [icon, text, hint].forEach(function (el) { el.addEventListener('input', upd); });
+            lock.addEventListener('change', upd);
+            row.querySelector('[data-remove]').addEventListener('click', function () {
+                if (appData.content.checklist.length <= 1) { alert('至少保留一项'); return; }
+                if (!confirm('删除这一项？')) return;
+                appData.content.checklist.splice(i, 1);
+                // 同步删掉历史打卡数组里的同位置项，避免后面项目错位
+                Object.keys(appData.checkins).forEach(function (day) {
+                    var rec = appData.checkins[day];
+                    if (rec && Array.isArray(rec.v) && i < rec.v.length) {
+                        rec.v.splice(i, 1);
+                        rec.ts = Date.now();
+                    }
+                });
+                touchContent();
+                renderChecklist();
+                syncPlanIfActive();
+            });
+        });
+        document.getElementById('addChecklistItem').addEventListener('click', function () {
+            appData.content.checklist.push({ icon: '', text: '新项目', hint: '', locked: false });
+            touchContent();
+            renderChecklist();
+            syncPlanIfActive();
+        });
+        document.getElementById('doneEdit').addEventListener('click', function () {
+            editMode.checklist = false;
+            var btn = document.querySelector('[data-edit="checklist"]');
+            if (btn) btn.textContent = '✏️';
+            renderChecklist();
+            syncPlanIfActive();
+        });
+    }
+
+    function renderDiet() {
+        var body = document.getElementById('dietBody');
+        var diet = appData.content.diet;
+
+        if (editMode.diet) {
+            var html = '<div class="editor">';
+            diet.rows.forEach(function (r, i) {
+                html += '<div class="editor-row diet-row" data-index="' + i + '">'
+                    + '<input class="in-label" value="' + esc(r.label) + '" placeholder="项目">'
+                    + '<textarea class="in-body" rows="2" placeholder="内容">' + esc(r.text) + '</textarea>'
+                    + '<button class="btn-mini" data-remove="' + i + '" title="删除">✕</button>'
+                    + '</div>';
+            });
+            html += '<textarea class="in-note" rows="2" placeholder="备注（可空）">' + esc(diet.note) + '</textarea>';
+            html += '</div><div class="editor-actions">'
+                + '<button class="btn btn-outline" id="addDietRow">+ 添加一行</button>'
+                + '<button class="btn btn-outline" id="doneDietEdit">完成</button>'
+                + '</div>';
+            body.innerHTML = html;
+            bindDietEditor();
+            return;
+        }
+
+        var out = '<div class="diet-box">';
+        diet.rows.forEach(function (r) {
+            out += '<div><strong>' + esc(r.label) + '：</strong>' + esc(r.text) + '</div>';
+        });
+        if (diet.note) out += '<div class="note">' + esc(diet.note) + '</div>';
+        out += '</div>';
+        body.innerHTML = out;
+    }
+
+    function bindDietEditor() {
+        var body = document.getElementById('dietBody');
+        body.querySelectorAll('.diet-row').forEach(function (row) {
+            var i = parseInt(row.dataset.index, 10);
+            var label = row.querySelector('.in-label');
+            var text = row.querySelector('.in-body');
+            function upd() {
+                appData.content.diet.rows[i].label = label.value;
+                appData.content.diet.rows[i].text = text.value;
+                touchContent();
+            }
+            label.addEventListener('input', upd);
+            text.addEventListener('input', upd);
+            row.querySelector('[data-remove]').addEventListener('click', function () {
+                appData.content.diet.rows.splice(i, 1);
+                touchContent();
+                renderDiet();
+            });
+        });
+        var note = body.querySelector('.in-note');
+        if (note) note.addEventListener('input', function () {
+            appData.content.diet.note = note.value;
+            touchContent();
+        });
+        document.getElementById('addDietRow').addEventListener('click', function () {
+            appData.content.diet.rows.push({ label: '新项目', text: '' });
+            touchContent();
+            renderDiet();
+        });
+        document.getElementById('doneDietEdit').addEventListener('click', function () {
+            editMode.diet = false;
+            var btn = document.querySelector('[data-edit="diet"]');
+            if (btn) btn.textContent = '✏️';
+            renderDiet();
+        });
+    }
+
+    function renderShopping() {
+        var body = document.getElementById('shoppingBody');
+        var s = appData.content.shopping;
+        document.getElementById('shoppingTitle').textContent = '🛒 ' + s.title;
+
+        if (editMode.shopping) {
+            var html = '<div class="editor">'
+                + '<input class="in-title" value="' + esc(s.title) + '" placeholder="清单标题">';
+            s.items.forEach(function (item, i) {
+                html += '<div class="editor-row shop-row" data-index="' + i + '">'
+                    + '<input class="in-text" value="' + esc(item) + '" placeholder="采购项">'
+                    + '<button class="btn-mini" data-remove="' + i + '" title="删除">✕</button>'
+                    + '</div>';
+            });
+            html += '</div><div class="editor-actions">'
+                + '<button class="btn btn-outline" id="addShopItem">+ 添加一项</button>'
+                + '<button class="btn btn-outline" id="doneShopEdit">完成</button>'
+                + '</div>';
+            body.innerHTML = html;
+            bindShoppingEditor();
+            return;
+        }
+
+        if (!s.items.length) {
+            body.innerHTML = '<p class="text-sm">暂无采购项，点右上角 ✏️ 添加。</p>';
+            return;
+        }
+        body.innerHTML = '<ul class="shopping-list">' + s.items.map(function (x) {
+            return '<li>' + esc(x) + '</li>';
+        }).join('') + '</ul>';
+    }
+
+    function bindShoppingEditor() {
+        var body = document.getElementById('shoppingBody');
+        var s = appData.content.shopping;
+        var title = body.querySelector('.in-title');
+        title.addEventListener('input', function () {
+            s.title = title.value;
+            document.getElementById('shoppingTitle').textContent = '🛒 ' + (s.title || '本周采购');
+            touchContent();
+        });
+        body.querySelectorAll('.shop-row').forEach(function (row) {
+            var i = parseInt(row.dataset.index, 10);
+            var input = row.querySelector('.in-text');
+            input.addEventListener('input', function () {
+                s.items[i] = input.value;
+                touchContent();
+            });
+            row.querySelector('[data-remove]').addEventListener('click', function () {
+                s.items.splice(i, 1);
+                touchContent();
+                renderShopping();
+            });
+        });
+        document.getElementById('addShopItem').addEventListener('click', function () {
+            s.items.push('');
+            touchContent();
+            renderShopping();
+        });
+        document.getElementById('doneShopEdit').addEventListener('click', function () {
+            editMode.shopping = false;
+            var btn = document.querySelector('[data-edit="shopping"]');
+            if (btn) btn.textContent = '✏️';
+            renderShopping();
+        });
+    }
+
+    function renderTargets() {
+        var box = document.getElementById('targetsBox');
+        if (editMode.targets) {
+            var html = '<div class="editor" style="width:100%;">';
+            appData.content.targets.forEach(function (t, i) {
+                html += '<div class="editor-row shop-row" data-index="' + i + '">'
+                    + '<input class="in-text" value="' + esc(t) + '" placeholder="阶段目标">'
+                    + '<button class="btn-mini" data-remove="' + i + '" title="删除">✕</button>'
+                    + '</div>';
+            });
+            html += '</div><div class="editor-actions">'
+                + '<button class="btn btn-outline" id="addTargetItem">+ 添加</button>'
+                + '<button class="btn btn-outline" id="doneTargetEdit">完成</button>'
+                + '</div>';
+            box.innerHTML = html;
+            bindTargetsEditor();
+            return;
+        }
+        box.innerHTML = appData.content.targets.map(function (t) {
+            return '<span>⚡ ' + esc(t) + '</span>';
+        }).join('');
+    }
+
+    function bindTargetsEditor() {
+        var box = document.getElementById('targetsBox');
+        var arr = appData.content.targets;
+        box.querySelectorAll('.shop-row').forEach(function (row) {
+            var i = parseInt(row.dataset.index, 10);
+            var input = row.querySelector('.in-text');
+            input.addEventListener('input', function () {
+                arr[i] = input.value;
+                touchContent();
+            });
+            row.querySelector('[data-remove]').addEventListener('click', function () {
+                arr.splice(i, 1);
+                touchContent();
+                renderTargets();
+            });
+        });
+        document.getElementById('addTargetItem').addEventListener('click', function () {
+            arr.push('');
+            touchContent();
+            renderTargets();
+        });
+        document.getElementById('doneTargetEdit').addEventListener('click', function () {
+            editMode.targets = false;
+            var btn = document.querySelector('[data-edit="targets"]');
+            if (btn) btn.textContent = '✏️';
+            renderTargets();
+        });
+    }
+
+    // ===== 趋势图（单序列折线，带 hover） =====
+    function renderChart() {
+        var box = document.getElementById('chartBox');
+        if (!box) return;
+        var hist = appData.history.slice().sort(cmpHistory);
+        if (hist.length < 2) {
+            box.innerHTML = '<div class="chart-empty">记录 2 次以上体重后显示趋势</div>';
+            return;
+        }
+        var pts = hist.slice(-30);
+        var goal = appData.settings.goal;
+        var W = 320, H = 150, padL = 36, padR = 12, padT = 12, padB = 24;
+        var iw = W - padL - padR, ih = H - padT - padB;
+
+        // 按实际记录缩放，目标线只在范围内时绘制，避免长线被压平
+        var min = Infinity, max = -Infinity;
+        pts.forEach(function (p) { min = Math.min(min, p.weight); max = Math.max(max, p.weight); });
+        if (max - min < 0.5) { var mid = (max + min) / 2; min = mid - 0.25; max = mid + 0.25; }
+        var padW = (max - min) * 0.12;
+        min -= padW; max += padW;
+
+        function px(i) { return padL + (pts.length === 1 ? iw / 2 : (i / (pts.length - 1)) * iw); }
+        function py(w) { return padT + (1 - (w - min) / (max - min)) * ih; }
+
+        var first = pts[0], last = pts[pts.length - 1];
+        var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="spark" role="img" aria-label="体重趋势：'
+            + pts.length + ' 条记录，从 ' + first.weight.toFixed(1) + ' 公斤到 ' + last.weight.toFixed(1) + ' 公斤">';
+
+        for (var k = 0; k <= 3; k++) {
+            var gy = padT + (ih * k) / 3;
+            s += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + gy + '" y2="' + gy + '" stroke="#eef2f7" stroke-width="1"/>';
+        }
+        s += '<text class="chart-axis" x="' + (padL - 6) + '" y="' + (padT + 4) + '" text-anchor="end">' + max.toFixed(1) + '</text>';
+        s += '<text class="chart-axis" x="' + (padL - 6) + '" y="' + (padT + ih + 4) + '" text-anchor="end">' + min.toFixed(1) + '</text>';
+
+        if (goal >= min && goal <= max) {
+            var yg = py(goal);
+            s += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + yg + '" y2="' + yg + '" stroke="#fca5a5" stroke-width="1" stroke-dasharray="4 4"/>';
+            s += '<text class="chart-axis" x="' + (W - padR) + '" y="' + (yg - 3) + '" text-anchor="end">目标 ' + goal + '</text>';
+        }
+
+        var linePts = pts.map(function (p, i) { return px(i) + ',' + py(p.weight); }).join(' ');
+        s += '<polygon points="' + padL + ',' + (padT + ih) + ' ' + linePts + ' ' + (W - padR) + ',' + (padT + ih) + '" fill="rgba(220,38,38,0.06)"/>';
+        s += '<polyline points="' + linePts + '" fill="none" stroke="#dc2626" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+        pts.forEach(function (p, i) {
+            s += '<circle cx="' + px(i) + '" cy="' + py(p.weight) + '" r="4" fill="#dc2626" stroke="#fff" stroke-width="1.5"/>';
+        });
+
+        s += '<text class="chart-axis" x="' + padL + '" y="' + (H - 6) + '" text-anchor="start">' + esc(first.date.slice(5)) + '</text>';
+        s += '<text class="chart-axis" x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end">' + esc(last.date.slice(5)) + '</text>';
+        s += '</svg>';
+
+        box.innerHTML = s;
+        attachChartHover(box, pts, px, py, W, H);
+    }
+
+    function attachChartHover(box, pts, px, py, W, H) {
+        var svg = box.querySelector('svg');
+        var tip = document.getElementById('chartTip');
+        if (!svg || !tip) return;
+
+        function hide() {
+            tip.hidden = true;
+            var old = svg.querySelector('.hov');
+            if (old) old.remove();
+        }
+
+        function show(i) {
+            if (i < 0 || i >= pts.length) { hide(); return; }
+            var p = pts[i];
+            tip.innerHTML = esc(p.date) + ' ' + esc(p.time || '') + '<br><strong>' + p.weight.toFixed(2) + ' kg</strong>';
+            tip.style.left = (px(i) / W * 100) + '%';
+            tip.style.top = (py(p.weight) / H * 100) + '%';
+            tip.hidden = false;
+            var old = svg.querySelector('.hov');
+            if (old) old.remove();
+            var hov = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            hov.setAttribute('cx', px(i));
+            hov.setAttribute('cy', py(p.weight));
+            hov.setAttribute('r', '6');
+            hov.setAttribute('fill', 'none');
+            hov.setAttribute('stroke', '#dc2626');
+            hov.setAttribute('stroke-width', '1.5');
+            hov.setAttribute('class', 'hov');
+            svg.appendChild(hov);
+        }
+
+        function move(e) {
+            var r = svg.getBoundingClientRect();
+            var vx = ((e.clientX - r.left) / r.width) * W;
+            var best = -1, bd = Infinity;
+            for (var i = 0; i < pts.length; i++) {
+                var d = Math.abs(px(i) - vx);
+                if (d < bd) { bd = d; best = i; }
+            }
+            if (bd <= 18) show(best); else hide();
+        }
+
+        svg.addEventListener('pointermove', move);
+        svg.addEventListener('pointerdown', move);
+        svg.addEventListener('pointerleave', hide);
+        svg.addEventListener('pointerup', function (e) {
+            if (e.pointerType !== 'mouse') setTimeout(hide, 2500);
+        });
+    }
+
+    // ===== 交互 =====
+    function touchContent() {
+        appData.content.ts = Date.now();
+        markDirty();
+    }
+
+    function onCheckToggle(e) {
+        var idx = parseInt(e.target.dataset.index, 10);
+        var today = getTodayStr();
+        var cur = displayCheckins(today, appData.content.checklist.length);
+        cur[idx] = e.target.checked;
+        appData.checkins[today] = { v: cur, ts: Date.now() };
+        var li = e.target.closest('li');
+        if (li) li.classList.toggle('done', e.target.checked);
+        updateScore();
+        markDirty();
+        syncPlanIfActive();
+    }
+
+    function updateScore() {
+        var len = appData.content.checklist.length;
+        var checks = displayCheckins(getTodayStr(), len);
+        var done = 0;
+        checks.forEach(function (v) { if (v) done++; });
+        var el = document.getElementById('scoreDisplay');
+        if (el) el.textContent = '今日得分：' + done + ' / ' + len;
+    }
+
+    function resetToday() {
+        if (!confirm('重置今日打卡？')) return;
+        var today = getTodayStr();
+        var len = appData.content.checklist.length;
+        var v = [];
+        for (var i = 0; i < len; i++) v[i] = false;
+        appData.checkins[today] = { v: v, ts: Date.now() };
+        markDirty();
+        renderChecklist();
+        syncPlanIfActive();
+    }
+
+    function recordWeight() {
+        var latest = latestRecord();
+        var def = latest ? latest.weight.toFixed(2) : '';
+        var val = prompt('输入体重 (kg)：', def);
+        if (val === null) return;
+        var num = parseFloat(val);
+        if (isNaN(num) || num < 30 || num > 200) { alert('请输入 30~200 之间的数字'); return; }
+        var today = getTodayStr();
+        var time = timeNowHM();
+        appData.history.push({ date: today, time: time, weight: num, ts: Date.now() });
+
+        var checks = displayCheckins(today, appData.content.checklist.length);
+        appData.checkins[today] = { v: checks, ts: Date.now() };
+
+        markDirty();
+        renderDashboard();
+        renderChecklist();
+        renderChart();
+        syncPlanIfActive();
+        alert('✅ 已记录 ' + num.toFixed(2) + ' kg（' + time + '）');
+    }
+
+    function saveSettings() {
+        var g = parseFloat(document.getElementById('setGoal').value);
+        if (isNaN(g) || g < 30 || g > 200) { alert('请输入 30~200 的数字'); return; }
+        appData.settings.goal = g;
+        appData.settings.ts = Date.now();
+        markDirty();
+        renderDashboard();
+        renderChart();
+        alert('✅ 目标已保存：' + g + ' kg');
+    }
+
+    function exportData() {
+        var blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '体重管理备份_' + getTodayStr() + '.json';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+
+    function importData(file) {
+        var reader = new FileReader();
+        reader.onload = function () {
+            try {
+                var d = normalizeData(JSON.parse(reader.result));
+                appData = normalizeData(mergeData(appData, d));
+                markDirty();
+                renderAll();
+                alert('✅ 已导入并合并');
+            } catch (e) {
+                alert('❌ 文件格式不对：' + e.message);
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    function clearLocalData() {
+        if (!confirm('清除本机缓存？云端数据不会被删除，下次打开会重新拉取。')) return;
+        clearTimeout(pushTimer);
+        pendingPush = false;
+        localStorage.removeItem(PENDING_KEY);
+        localStorage.removeItem(STORAGE_KEY);
+        appData = normalizeData(defaultData());
+        saveData();
+        renderAll();
+        alert('已清除本机缓存');
+    }
+
+    // ===== 页面切换 / 日历 =====
+    function switchPage(name) {
+        document.querySelectorAll('.page').forEach(function (p) { p.classList.remove('active'); });
+        var page = document.getElementById('page-' + name);
+        if (page) page.classList.add('active');
+        var map = { today: 0, plan: 1, settings: 2 };
+        document.querySelectorAll('.nav-item').forEach(function (n, i) {
+            n.classList.toggle('active', i === map[name]);
+        });
+        if (name === 'plan') renderCalendar();
+    }
+
+    function planRange() {
+        var first = earliestRecord();
+        var start;
+        if (first) {
+            var p = first.date.split('-').map(Number);
+            start = new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+            if (isNaN(start.getTime())) start = startOfToday();
+        } else {
+            start = startOfToday();
+        }
+        var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 71);
+        return { start: start, end: end };
+    }
+
+    function renderCalendar() {
+        var container = document.getElementById('calendarContainer');
+        if (!container) return;
+        container.innerHTML = '';
+        var range = planRange();
+        var start = range.start, end = range.end;
+        var todayStr = getTodayStr();
+        var total = appData.content.checklist.length;
+        var weekDays = ['日', '一', '二', '三', '四', '五', '六'];
+
+        var cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+        while (cursor <= end) {
+            var y = cursor.getFullYear(), m = cursor.getMonth();
+            var monthFirst = new Date(y, m, 1);
+            var monthLast = new Date(y, m + 1, 0);
+            var from = monthFirst < start ? start : monthFirst;
+            var to = monthLast > end ? end : monthLast;
+
+            if (from <= to) {
+                var label = document.createElement('div');
+                label.className = 'month-label';
+                label.textContent = y + '年' + (m + 1) + '月';
+                container.appendChild(label);
+
+                var grid = document.createElement('div');
+                grid.className = 'calendar-grid';
+                weekDays.forEach(function (w) {
+                    var h = document.createElement('div');
+                    h.className = 'calendar-day-header';
+                    h.textContent = w;
+                    grid.appendChild(h);
+                });
+                for (var i = 0; i < from.getDay(); i++) {
+                    var empty = document.createElement('div');
+                    empty.style.visibility = 'hidden';
+                    grid.appendChild(empty);
+                }
+
+                var d = new Date(from);
+                while (d <= to) {
+                    var dateStr = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+                    var dayChecks = displayCheckins(dateStr, total);
+                    var doneCount = 0;
+                    dayChecks.forEach(function (v) { if (v) doneCount++; });
+                    var allDone = total > 0 && doneCount >= total;
+                    var isToday = dateStr === todayStr;
+                    var isFuture = dateStr > todayStr;
+
+                    var dayDiv = document.createElement('div');
+                    dayDiv.className = 'calendar-day';
+                    dayDiv.dataset.date = dateStr;
+                    if (isToday) dayDiv.classList.add('today');
+                    if (isFuture) dayDiv.classList.add('future');
+                    else if (!isToday) dayDiv.classList.add(allDone ? 'past-done' : 'past-miss');
+
+                    var numSpan = document.createElement('span');
+                    numSpan.className = 'day-num';
+                    numSpan.textContent = d.getDate();
+                    dayDiv.appendChild(numSpan);
+
+                    var iconSpan = document.createElement('span');
+                    iconSpan.className = 'status-icon';
+                    if (isToday) iconSpan.textContent = '📍';
+                    else if (isFuture) iconSpan.textContent = '⚪';
+                    else iconSpan.textContent = allDone ? '✅' : '❌';
+                    dayDiv.appendChild(iconSpan);
+
+                    dayDiv.onclick = function () {
+                        var clicked = this.dataset.date;
+                        if (clicked === getTodayStr()) { switchPage('today'); return; }
+                        var ws = appData.history.filter(function (h) { return h.date === clicked; }).sort(cmpHistory);
+                        var lines = ['日期：' + clicked];
+                        if (ws.length) {
+                            lines.push('体重：' + ws.map(function (h) { return (h.time || '') + ' ' + h.weight.toFixed(2) + ' kg'; }).join('，'));
+                        } else {
+                            lines.push('体重：无记录');
+                        }
+                        var cs = displayCheckins(clicked, appData.content.checklist.length);
+                        var dc = 0;
+                        cs.forEach(function (v) { if (v) dc++; });
+                        lines.push('打卡：' + dc + ' / ' + appData.content.checklist.length);
+                        alert(lines.join('\n'));
+                    };
+
+                    grid.appendChild(dayDiv);
+                    d.setDate(d.getDate() + 1);
+                }
+                container.appendChild(grid);
+            }
+            cursor = new Date(y, m + 1, 1);
+        }
+    }
+
+    function syncPlanIfActive() {
+        var page = document.getElementById('page-plan');
+        if (page && page.classList.contains('active')) renderCalendar();
+    }
+
+    // ===== 总渲染 =====
+    function renderAll() {
+        renderDashboard();
+        renderChecklist();
+        renderDiet();
+        renderShopping();
+        renderTargets();
+        renderChart();
+        syncPlanIfActive();
+        var goalInput = document.getElementById('setGoal');
+        if (goalInput && document.activeElement !== goalInput) goalInput.value = appData.settings.goal;
+    }
+
+    // ===== 事件绑定 =====
+    function bindEvents() {
+        document.querySelectorAll('.nav-item').forEach(function (item) {
+            item.addEventListener('click', function () { switchPage(this.dataset.page); });
+        });
+        document.getElementById('recordWeightBtn').addEventListener('click', recordWeight);
+        document.getElementById('exportBtn').addEventListener('click', exportData);
+        document.getElementById('exportBtn2').addEventListener('click', exportData);
+        document.getElementById('resetBtn').addEventListener('click', resetToday);
+        document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
+        document.getElementById('clearDataBtn').addEventListener('click', clearLocalData);
+        document.getElementById('importBtn').addEventListener('click', function () {
+            document.getElementById('importFile').click();
+        });
+        document.getElementById('importFile').addEventListener('change', function (e) {
+            if (e.target.files && e.target.files[0]) importData(e.target.files[0]);
+            e.target.value = '';
+        });
+        document.getElementById('cfgSaveBtn').addEventListener('click', saveAndTest);
+        document.getElementById('cfgSyncBtn').addEventListener('click', function () {
+            readCfgFromForm();
+            persistCfg();
+            pushRemote();
+        });
+        document.getElementById('cfgClearBtn').addEventListener('click', clearCfg);
+        document.getElementById('syncChip').addEventListener('click', function () { switchPage('settings'); });
+
+        document.querySelectorAll('[data-edit]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var k = this.dataset.edit;
+                editMode[k] = !editMode[k];
+                this.textContent = editMode[k] ? '✅' : '✏️';
+                if (k === 'checklist') { renderChecklist(); syncPlanIfActive(); }
+                if (k === 'diet') renderDiet();
+                if (k === 'shopping') renderShopping();
+                if (k === 'targets') renderTargets();
+            });
+        });
+
+        // 离开页面时立即提交，避免丢改动
+        function flush() {
+            if (pendingPush && isConfigured()) {
+                clearTimeout(pushTimer);
+                pushRemote();
+            }
+        }
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') flush();
+        });
+        window.addEventListener('pagehide', flush);
+    }
+
+    // ===== 启动 =====
+    function boot() {
+        loadCfg();
+        appData = loadData();
+        pendingPush = localStorage.getItem(PENDING_KEY) === '1';
+
+        renderAll();
+        fillCfgForm();
+        bindEvents();
+
+        if (isConfigured()) {
+            pullOnBoot();
+        } else {
+            setStatus('unconfigured', '未配置同步（仅本机保存）');
+        }
+    }
+
+    boot();
+})();
+</script>
+</body>
+</html>
