@@ -1843,16 +1843,23 @@
             + ' kcal · ' + eaten.protein.toFixed(0) + ' / ' + planned.protein.toFixed(0) + 'g';
     }
 
+    function touchMeal(m) {
+        m.ts = Math.max(Date.now(), (m.ts || 0) + 1);
+    }
+
     function bindMealEvents() {
         var body = document.getElementById('mealsBody');
         if (!body) return;
-        var m = todayMeals();
         body.querySelectorAll('.meal-slot').forEach(function (slotEl) {
             var key = slotEl.dataset.slot;
-            var slot = m.slots[key];
+            function current() {
+                var m = todayMeals();
+                return { m: m, slot: m.slots[key] };
+            }
             slotEl.querySelector('.slot-done-cb').addEventListener('change', function (e) {
-                slot.done = e.target.checked;
-                m.ts = Date.now();
+                var c = current();
+                c.slot.done = e.target.checked;
+                touchMeal(c.m);
                 markDirty();
                 renderMeals();
                 renderBudget();
@@ -1860,17 +1867,21 @@
             slotEl.querySelectorAll('.meal-item').forEach(function (itemEl) {
                 var i = parseInt(itemEl.dataset.index, 10);
                 itemEl.querySelector('.mi-grams').addEventListener('change', function (e) {
+                    var c = current();
+                    var it = c.slot.items[i];
                     var v = parseFloat(e.target.value);
-                    if (!isFinite(v) || v <= 0) { renderMeals(); return; }
-                    slot.items[i].grams = v;
-                    m.ts = Date.now();
+                    if (!it || !isFinite(v) || v <= 0) { renderMeals(); return; }
+                    it.grams = v;
+                    touchMeal(c.m);
                     markDirty();
                     renderMeals();
                     renderBudget();
                 });
                 itemEl.querySelector('[data-del]').addEventListener('click', function () {
-                    slot.items.splice(i, 1);
-                    m.ts = Date.now();
+                    var c = current();
+                    if (i >= c.slot.items.length) return;
+                    c.slot.items.splice(i, 1);
+                    touchMeal(c.m);
                     markDirty();
                     renderMeals();
                     renderBudget();
@@ -1879,11 +1890,12 @@
             var sel = slotEl.querySelector('.add-food');
             var grams = slotEl.querySelector('.add-grams');
             slotEl.querySelector('.add-btn').addEventListener('click', function () {
+                var c = current();
                 var f = foodById(sel.value);
                 if (!f) return;
                 var g = parseFloat(grams.value);
                 if (!isFinite(g) || g <= 0) g = 100;
-                slot.items.push({
+                c.slot.items.push({
                     name: f.name,
                     grams: g,
                     kcal100: f.kcal,
@@ -1891,7 +1903,7 @@
                     carbs100: f.carbs,
                     fat100: f.fat
                 });
-                m.ts = Date.now();
+                touchMeal(c.m);
                 markDirty();
                 renderMeals();
                 renderBudget();
@@ -1988,7 +2000,7 @@
         }
 
         m.slots = slots;
-        m.ts = Date.now();
+        touchMeal(m);
         markDirty();
         renderMeals();
         renderBudget();
@@ -2025,7 +2037,7 @@
         });
         var m = todayMeals();
         m.slots = slots;
-        m.ts = Date.now();
+        touchMeal(m);
         markDirty();
         renderMeals();
         renderBudget();
@@ -2035,7 +2047,7 @@
         if (!confirm('清空今天的配餐？')) return;
         var m = todayMeals();
         m.slots = defaultSlots();
-        m.ts = Date.now();
+        touchMeal(m);
         markDirty();
         renderMeals();
         renderBudget();
@@ -2052,7 +2064,7 @@
         if (veg) items.push(makeFoodItem(veg, 200));
         var m = todayMeals();
         m.slots.lunch = { done: false, items: items };
-        m.ts = Date.now();
+        touchMeal(m);
         markDirty();
         renderMeals();
         renderBudget();
