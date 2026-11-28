@@ -318,6 +318,7 @@
     var syncing = false;
     var pushTimer = null;
     var editMode = { checklist: false, diet: false, shopping: false, targets: false };
+    var mealDraft = {};
 
     // ===== 小工具 =====
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -1889,12 +1890,24 @@
             });
             var sel = slotEl.querySelector('.add-food');
             var grams = slotEl.querySelector('.add-grams');
+            var draft = mealDraft[key];
+            if (draft) {
+                if (draft.foodId) sel.value = draft.foodId;
+                if (typeof draft.grams === 'number' && draft.grams > 0) grams.value = draft.grams;
+            }
+            function saveDraft() {
+                mealDraft[key] = { foodId: sel.value, grams: parseFloat(grams.value) || 100 };
+            }
+            sel.addEventListener('change', saveDraft);
+            grams.addEventListener('input', saveDraft);
+            grams.addEventListener('change', saveDraft);
             slotEl.querySelector('.add-btn').addEventListener('click', function () {
                 var c = current();
                 var f = foodById(sel.value);
                 if (!f) return;
                 var g = parseFloat(grams.value);
                 if (!isFinite(g) || g <= 0) g = 100;
+                saveDraft();
                 c.slot.items.push({
                     name: f.name,
                     grams: g,
